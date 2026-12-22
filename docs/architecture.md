@@ -1,0 +1,140 @@
+# Project Architecture
+
+## Design status
+
+The requirements, business rules, architecture, data model, technology stack, and target folder structure have been reviewed and explicitly approved by the project owner as the design baseline. Gameplay tuning and asset details may be refined during future implementation and testing. Implementation is deferred until the project owner explicitly requests it.
+
+## Approved architectural approach
+
+Use a modular component-based architecture suited to a university team and Flutter with Flame.
+
+- Flutter handles application screens and user interface.
+- Flame handles the game loop, game components, movement, and track rendering.
+- Game components own their visual representations, logical positions, and object-specific behavior.
+- Gameplay systems implement cross-component rules, including spawning, collisions, and mission progress.
+- Typed models represent player profile, run state, and static game configuration.
+- Local storage persists the player profile independently of the gameplay components.
+
+Keep component and system responsibilities distinct. Favor direct collaboration and simple classes over unnecessary layering and abstractions.
+
+## Game coordinator
+
+`SharifRushGame` coordinates the Flame game loop, components, and gameplay systems. It owns the current `RunState` and manages `Playing`, `Paused`, and `GameOver` transitions. It invokes systems in a defined frame order and communicates relevant gameplay state to Flutter. Specialized gameplay algorithms and persistent storage belong to their respective collaborators.
+
+## Gameplay systems
+
+| System | Responsibility |
+| --- | --- |
+| `SpawnSystem` | Generate fair obstacle sections, randomized collectibles, and power-ups. |
+| `CollisionSystem` | Detect logical hitbox overlap and swept collisions between frames. |
+| `HealthSystem` | Handle lives, damage, and invulnerability. |
+| `PowerUpSystem` | Manage shield and magnet activation, effects, and duration. |
+| `MissionSystem` | Select run missions and track their progress and completion. |
+| `DifficultySystem` | Calculate forward speed and difficulty parameters. |
+
+Score is derived directly from `RunState`. Profile management handles run settlement and persistent updates rather than delegating these operations to gameplay systems.
+
+## Track projection
+
+`TrackProjection`, located in `lib/game/track/`, maps logical lateral and longitudinal coordinates to screen position and visual scale. All track components share this projection for consistent lane geometry and perspective. The projection adapts to viewport size; gameplay movement, collision detection, and spawning remain independent of it.
+
+## Frame update order
+
+1. Apply input and update the runner's target lane.
+2. Calculate forward speed and advance active-gameplay timers.
+3. Advance the runner and track objects.
+4. Detect collisions over the frame interval.
+5. Process collision events chronologically. At an exact tie between item collection and an obstacle collision, process item collection first, including shield collection.
+6. Update mission progress.
+7. Spawn new objects and remove objects that have passed beyond the track.
+8. Publish relevant HUD changes.
+
+When a collision removes the final life, finalize timers, distance, item collection, and mission progress at the collision time, stop further gameplay events, settle the run, and enter `GameOver`. The frame must not advance or award progress beyond the fatal collision.
+
+## UI state management
+
+- Use Flutter's built-in `ChangeNotifier` for profile, shop, and leaderboard state.
+- Use `ValueNotifier` to expose gameplay display data from the game coordinator to Flutter HUD and overlays.
+- Publish HUD updates when relevant displayed values change, avoiding unnecessary rebuilds.
+- Keep `RunState` authoritative for gameplay and the profile model authoritative for persistent player data.
+- Keep state management simple and avoid additional state-management dependencies.
+
+## Approved technology stack
+
+| Purpose | Technology |
+| --- | --- |
+| Language | Dart |
+| Application UI | Flutter |
+| Game engine | Flame |
+| Local storage | `shared_preferences` |
+| Music and sound effects | `flame_audio` |
+| Bundled configuration | JSON |
+| State management | Flutter `ChangeNotifier` and `ValueNotifier` |
+| Testing | `flutter_test` |
+| Version control and collaboration | Git and GitHub |
+
+Select exact dependency versions at implementation time based on the installed Flutter SDK and verified compatibility.
+
+## Approved project folder structure
+
+The following is the target layout for implementation. It documents the planned directories; the current design phase does not create project scaffolding.
+
+```text
+sharif_rush/
+├── lib/
+│   ├── main.dart
+│   ├── app/
+│   ├── game/
+│   │   ├── sharif_rush_game.dart
+│   │   ├── components/
+│   │   ├── systems/
+│   │   ├── track/
+│   │   └── overlays/
+│   ├── features/
+│   │   ├── menu/
+│   │   ├── shop/
+│   │   └── leaderboard/
+│   ├── models/
+│   ├── state/
+│   └── services/
+├── assets/
+│   ├── config/
+│   ├── images/
+│   ├── audio/
+│   └── fonts/
+├── test/
+├── docs/
+├── android/
+├── pubspec.yaml
+└── README.md
+```
+
+| Path | Responsibility |
+| --- | --- |
+| `lib/` | Application and game source code. |
+| `lib/main.dart` | Application entry point. |
+| `lib/app/` | App initialization, navigation, and theme. |
+| `lib/game/` | Flame gameplay coordinator and its supporting modules. |
+| `lib/game/components/` | Runner, chaser, obstacles, collectibles, power-ups, and environment components. |
+| `lib/game/systems/` | The six approved gameplay systems for spawning, collision, health, power-ups, missions, and difficulty. |
+| `lib/game/track/` | Track geometry, logical coordinates, and pseudo-3D projection. |
+| `lib/game/overlays/` | Flutter HUD, pause, and game-over interfaces. |
+| `lib/features/` | Screens and UI features outside active gameplay. |
+| `lib/features/menu/` | Main menu, play entry point, links to other screens, and the audio settings dialog. |
+| `lib/features/shop/` | Character browsing, purchasing, and selection UI. |
+| `lib/features/leaderboard/` | Local leaderboard presentation. |
+| `lib/models/` | Typed data models for the player profile, run state, leaderboard entries, and game configuration. |
+| `lib/state/` | Profile state management, settlement, purchase coordination, and state change notifications. |
+| `lib/services/` | Local persistence, bundled configuration loading and validation, and audio integration. |
+| `assets/` | Bundled resources required for offline execution. |
+| `assets/config/` | JSON files for characters, collectibles, missions, and gameplay tuning. |
+| `assets/images/` | Sprites, characters, obstacles, items, and backgrounds. |
+| `assets/audio/` | Background music and sound effects. |
+| `assets/fonts/` | Bundled game fonts. |
+| `test/` | Tests for gameplay rules, data models, and UI behavior. |
+| `docs/` | Original assignment and agreed design documentation. |
+| `android/` | Flutter Android platform and build configuration. |
+| `pubspec.yaml` | Dependencies, assets, and Flutter package configuration. |
+| `README.md` | Project overview, build instructions, gameplay explanation, and required submission documentation. |
+
+Create files and directories only as needed during the separately authorized implementation phase.

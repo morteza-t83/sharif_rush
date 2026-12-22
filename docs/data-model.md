@@ -1,0 +1,56 @@
+# Data Model
+
+## Persistent player profile
+
+The single local player profile is stored as one JSON document using `shared_preferences`.
+
+### Confirmed fields
+
+| Field | Meaning |
+| --- | --- |
+| `coinBalance` | Permanent coin balance. |
+| `unlockedCharacterIds` | Identifiers of characters available for selection. |
+| `selectedRunnerId` | Identifier of the selected runner. |
+| `selectedChaserId` | Identifier of the selected chaser. |
+| `leaderboard` | Up to ten highest-scoring settled runs. |
+| `musicEnabled` | Whether background music is enabled. |
+| `soundEffectsEnabled` | Whether sound effects are enabled. |
+
+The best score is derived from the first leaderboard entry, or zero if the leaderboard is empty.
+
+### Leaderboard entry
+
+| Field | Meaning |
+| --- | --- |
+| `score` | Final run score. |
+| `distance` | Total distance traveled. |
+| `collectedCoins` | Coins collected from track items. |
+| `recordedAt` | Date and time the result was recorded. |
+
+Entries are ordered by descending score, preserving recording order among equal scores.
+
+## Static game configuration
+
+Bundle editable JSON configuration with the application:
+
+| File | Responsibility |
+| --- | --- |
+| `assets/config/characters.json` | Character definitions, including stable IDs, roles, names, prices, and visual asset references. |
+| `assets/config/collectibles.json` | Collectible definitions, including type, coin value, spawn weight, and visual asset references. |
+| `assets/config/missions.json` | Mission definitions and their objectives and rewards. |
+| `assets/config/gameplay.json` | Gameplay tuning parameters for movement, damage, difficulty, spawning, and power-ups. |
+
+Load the documents at app startup, validate values, unique identifiers, and asset references, and convert the results to typed Dart models. The app uses shared configuration data offline throughout gameplay.
+
+## Temporary run state
+
+`RunState` is the authoritative temporary state for one run and contains:
+
+- `elapsedTime`, `distance`, and `collectedCoins`.
+- `remainingLives` and `invulnerabilityRemaining`.
+- `shieldActive` and `magnetRemaining`.
+- `missionProgress`, containing the selected missions and their progress and completion states.
+
+Score is derived from distance and collected item coins. Forward speed is derived from elapsed active gameplay time and the configured difficulty formula. Logical positions of the runner and moving track objects belong to their respective game components.
+
+The run state is reset for each new run and is not persisted across app launches.
