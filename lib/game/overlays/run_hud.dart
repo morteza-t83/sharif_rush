@@ -48,7 +48,7 @@ class RunHud extends StatelessWidget {
                   MissionObjective.coins => 'سکهٔ آیتم',
                   MissionObjective.powerUps => 'فعال‌سازی قدرت ویژه',
                 }}: ${persianDigits(entry.progress)} از ${persianDigits(entry.mission.target)}'
-                '${entry.progress >= entry.mission.target ? ' ✓' : ''}',
+                '${entry.isComplete ? ' ✓' : ''}',
               ),
           ],
         ),

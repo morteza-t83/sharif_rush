@@ -53,6 +53,7 @@ Load the documents at app startup, validate values, unique identifiers, and asse
 - `elapsedTime`, `distance`, and `collectedCoins`.
 - `remainingLives` and `invulnerabilityRemaining`.
 - `shieldActive` and `magnetRemaining`.
+- `collectedBooks` and `powerUpActivations`, the counts used by those mission objectives.
 - `missionProgress`, containing the selected missions and their progress and completion states.
 
 Score is derived from distance and collected item coins. Forward speed is derived from elapsed active gameplay time and the configured difficulty formula. Logical positions of the runner and moving track objects belong to their respective game components.

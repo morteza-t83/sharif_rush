@@ -2,6 +2,10 @@ import 'game_configuration.dart';
 
 typedef MissionProgress = ({MissionDefinition mission, int progress});
 
+extension MissionCompletion on MissionProgress {
+  bool get isComplete => progress >= mission.target;
+}
+
 enum PickupFeedback { shieldActivated, shieldConsumed, magnetActivated, coins }
 
 class RunState {

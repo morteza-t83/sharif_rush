@@ -15,9 +15,7 @@ class MissionSystem {
 
   int get rewardCoins => _run.missionProgress.fold(
     0,
-    (total, entry) =>
-        total +
-        (entry.progress >= entry.mission.target ? entry.mission.reward : 0),
+    (total, entry) => total + (entry.isComplete ? entry.mission.reward : 0),
   );
 
   void update() {

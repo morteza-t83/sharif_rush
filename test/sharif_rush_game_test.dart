@@ -242,14 +242,13 @@ void main() {
       collectibleRandom: Random(7),
     );
     addTearDown(game.onDispose);
-    expect(game.display.value, (
-      score: 0,
-      remainingLives: 3,
-      collectedCoins: 0,
-      shieldActive: false,
-      magnetRemaining: 0.0,
-      pickupFeedback: null,
-    ));
+    final initialDisplay = game.display.value;
+    expect(initialDisplay.score, 0);
+    expect(initialDisplay.remainingLives, 3);
+    expect(initialDisplay.collectedCoins, 0);
+    expect(initialDisplay.shieldActive, isFalse);
+    expect(initialDisplay.magnetRemaining, 0);
+    expect(initialDisplay.pickupFeedback, isNull);
     expect(game.forwardSpeed, 8);
 
     final first = game.trackSections.first;
