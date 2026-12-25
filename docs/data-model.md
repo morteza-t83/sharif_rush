@@ -35,7 +35,7 @@ Bundle editable JSON configuration with the application:
 
 | File | Responsibility |
 | --- | --- |
-| `assets/config/characters.json` | Character definitions, including stable IDs, roles, names, prices, visual asset references, and a six-digit RGB shirt color used by the placeholder character art. |
+| `assets/config/characters.json` | Character definitions, including stable IDs, roles, names, prices, shop portrait asset references, and a six-digit RGB shirt color used by the animated character art. |
 | `assets/config/collectibles.json` | Collectible definitions, including type, coin value, spawn weight, and visual asset references. |
 | `assets/config/missions.json` | Mission definitions and their objectives and rewards. |
 | `assets/config/gameplay.json` | Gameplay tuning parameters for movement, damage, difficulty, spawning, and power-ups. |

@@ -32,6 +32,7 @@ class SharifRushApp extends StatelessWidget {
       supportedLocales: const [Locale('fa')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
+        fontFamily: 'Vazirmatn',
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF176B58)),
       ),
       home: appData == null

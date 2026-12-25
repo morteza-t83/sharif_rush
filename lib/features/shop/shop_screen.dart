@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../app/persian_digits.dart';
-import '../../game/components/character_art.dart';
 import '../../models/game_configuration.dart';
 import '../../state/profile_state.dart';
 
@@ -94,10 +93,7 @@ class _ShopScreenState extends State<ShopScreen> {
         profile.selectedCharacter(character.role).id == character.id;
     return Card(
       child: ListTile(
-        leading: CustomPaint(
-          size: const Size(44, 44),
-          painter: _CharacterPreview(Color(character.shirtColor)),
-        ),
+        leading: Image.asset(character.sprite, width: 44, height: 44),
         title: Text(character.name),
         subtitle: Text(
           '${character.price == 0 ? 'رایگان' : 'قیمت: ${persianDigits(character.price)} سکه'}\n'
@@ -125,23 +121,4 @@ class _ShopScreenState extends State<ShopScreen> {
       ),
     );
   }
-}
-
-class _CharacterPreview extends CustomPainter {
-  const _CharacterPreview(this.shirtColor);
-
-  final Color shirtColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.translate(size.width / 2, size.height * .93);
-    canvas.scale(size.height * .8);
-    drawCharacter(canvas, shirtColor);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_CharacterPreview oldDelegate) =>
-      shirtColor != oldDelegate.shirtColor;
 }

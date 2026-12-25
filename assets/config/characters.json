@@ -4,7 +4,7 @@
     "role": "runner",
     "name": "دانشجو",
     "price": 0,
-    "sprite": "assets/images/placeholder.png",
+    "sprite": "assets/images/runner-student.png",
     "shirtColor": "007A72"
   },
   {
@@ -12,7 +12,7 @@
     "role": "runner",
     "name": "دوندهٔ دانشگاه",
     "price": 500,
-    "sprite": "assets/images/placeholder.png",
+    "sprite": "assets/images/runner-campus.png",
     "shirtColor": "7152B2"
   },
   {
@@ -20,7 +20,7 @@
     "role": "chaser",
     "name": "نگهبان",
     "price": 0,
-    "sprite": "assets/images/placeholder.png",
+    "sprite": "assets/images/chaser-guard.png",
     "shirtColor": "C77533"
   },
   {
@@ -28,7 +28,7 @@
     "role": "chaser",
     "name": "نگهبان دانشگاه",
     "price": 500,
-    "sprite": "assets/images/placeholder.png",
+    "sprite": "assets/images/chaser-campus.png",
     "shirtColor": "AF3656"
   }
 ]

@@ -39,6 +39,9 @@ void main() {
       steerTo(game, obstacle.hitbox.center.dx.round());
       game.update(timeAtDistance(obstacle.hitbox.bottom + .5));
     }
+    expect(free.runnerAppearance.id, 'runner-student');
+    expect(paid.runnerAppearance.id, 'runner-campus');
+    expect(paid.chaserAppearance.id, 'chaser-campus');
     expect(free.display.value.remainingLives, 2);
     expect(paid.runnerLane, free.runnerLane);
     expect(paid.distance, free.distance);
@@ -67,11 +70,13 @@ void main() {
     if (lane < 0) game.swipeLeft();
     if (lane > 0) game.swipeRight();
 
+    final initialGap = game.chaserGap;
     final endTime = timeAtDistance(obstacle.hitbox.bottom + 0.5);
     game.update(endTime);
 
     expect(game.display.value.remainingLives, 2);
     expect(game.invulnerabilityRemaining, inExclusiveRange(1.0, 1.5));
+    expect(game.chaserGap, lessThan(initialGap));
   });
 
   test('crossing the middle lane hits an obstacle during the swipe', () {

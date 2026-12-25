@@ -27,6 +27,13 @@ class Obstacle extends Component {
     );
     switch (placement.kind) {
       case ObstacleKind.trafficCone:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTRB(-.41, -.085, .41, .02),
+            const Radius.circular(.035),
+          ),
+          paint..color = const Color(0xFF203141),
+        );
         final cone = Path()
           ..moveTo(-.32, 0)
           ..lineTo(-.06, -.69)
@@ -34,8 +41,13 @@ class Obstacle extends Component {
           ..lineTo(.32, 0)
           ..close();
         canvas.drawPath(cone, paint..color = const Color(0xFFF08739));
-        canvas.drawRect(
-          const Rect.fromLTRB(-.16, -.35, .16, -.26),
+        canvas.drawPath(
+          Path()
+            ..moveTo(-.18, -.35)
+            ..lineTo(.18, -.35)
+            ..lineTo(.219, -.25)
+            ..lineTo(-.219, -.25)
+            ..close(),
           paint..color = const Color(0xFFFFEFCE),
         );
       case ObstacleKind.recyclingBin:
@@ -48,12 +60,39 @@ class Obstacle extends Component {
         );
         canvas.drawRect(
           const Rect.fromLTRB(-.38, -.74, .38, -.63),
-          paint..color = const Color(0xFF285940),
+          paint..color = const Color(0xFF203141),
         );
+        canvas.drawCircle(
+          const Offset(0, -.37),
+          .12,
+          paint..color = const Color(0xFFD8F4C9),
+        );
+        canvas.drawArc(
+          const Rect.fromLTRB(-.065, -.435, .065, -.305),
+          -.5,
+          5,
+          false,
+          paint
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = .025
+            ..color = const Color(0xFF28735F),
+        );
+        paint.style = PaintingStyle.fill;
       case ObstacleKind.deliveryCrate:
         canvas.drawRect(
           const Rect.fromLTRB(-.42, -.52, .42, 0),
-          paint..color = const Color(0xFFB88A5C),
+          paint..color = const Color(0xFF9E6347),
+        );
+        canvas.drawRect(
+          const Rect.fromLTRB(-.39, -.49, .39, -.04),
+          paint..color = const Color(0xFFDBA16B),
+        );
+        canvas.drawLine(
+          const Offset(-.35, -.26),
+          const Offset(.35, -.26),
+          paint
+            ..strokeWidth = .026
+            ..color = const Color(0xFFB67A51),
         );
         canvas.drawRect(
           const Rect.fromLTRB(-.07, -.52, .07, 0),

@@ -12,6 +12,7 @@ class GameOverOverlay extends StatelessWidget {
     required this.onRestart,
     required this.onMenu,
     required this.saveNotice,
+    required this.capture,
   });
 
   final int score;
@@ -21,6 +22,7 @@ class GameOverOverlay extends StatelessWidget {
   final VoidCallback onRestart;
   final VoidCallback onMenu;
   final Widget saveNotice;
+  final Widget capture;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -34,6 +36,7 @@ class GameOverOverlay extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                capture,
                 Text(
                   'پایان بازی',
                   style: Theme.of(context).textTheme.headlineSmall,

@@ -37,17 +37,13 @@ class SharifRushGame extends FlameGame {
     _runner = Runner(
       projection: _projection,
       laneChangeSeconds: _tuning.laneChangeSeconds,
-      shirtColor: Color(
-        configuration.freeCharacter(CharacterRole.runner).shirtColor,
-      ),
+      appearance: configuration.freeCharacter(CharacterRole.runner),
     );
     _chaser = RunningCharacter(
       projection: _projection,
-      shirtColor: Color(
-        configuration.freeCharacter(CharacterRole.chaser).shirtColor,
-      ),
-      depth: -5,
-      priority: 2,
+      appearance: configuration.freeCharacter(CharacterRole.chaser),
+      depth: -7,
+      priority: 1,
     );
     _missions = MissionSystem(
       _run,
@@ -104,6 +100,9 @@ class SharifRushGame extends FlameGame {
 
   ValueListenable<RunDisplay> get display => _display;
   ValueListenable<RunPhase> get phase => _phase;
+  CharacterDefinition get runnerAppearance => _runner.appearance;
+  CharacterDefinition get chaserAppearance => _chaser.appearance;
+  double get chaserGap => -_chaser.depth;
   double get runnerLane => _runner.lane;
   double get distance => _run.distance;
   double get elapsedTime => _run.elapsedTime;
@@ -124,8 +123,8 @@ class SharifRushGame extends FlameGame {
       runner.role == CharacterRole.runner &&
           chaser.role == CharacterRole.chaser,
     );
-    _runner.shirtColor = Color(runner.shirtColor);
-    _chaser.shirtColor = Color(chaser.shirtColor);
+    _runner.appearance = runner;
+    _chaser.appearance = chaser;
   }
 
   void swipeLeft() {
@@ -224,6 +223,13 @@ class SharifRushGame extends FlameGame {
         if (end == _spawn.nextCollectibleTime) _spawnCollectibles();
       }
     }
+    final health = _tuning.initialLives == 1
+        ? 1.0
+        : (_run.remainingLives - 1) / (_tuning.initialLives - 1);
+    _chaser.depth = isGameOver ? -1.2 : -4 - health * 3;
+    _chaser.lane = _runner.lane * .72;
+    _runner.shieldActive = _run.shieldActive;
+    _runner.magnetActive = _run.magnetRemaining > 0;
     _course.distance = _run.distance;
     for (final obstacle in _obstacles) {
       obstacle.runnerDistance = _run.distance;

@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -113,6 +116,19 @@ void main() {
     expect(game.runnerLane, 1);
     expect(find.text('امتیاز: ۲'), findsOneWidget);
 
+    tester.view.physicalSize = const Size(430, 900);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('توقف').hitTestable(), findsOneWidget);
+    expect(find.text('جان: ۳').hitTestable(), findsOneWidget);
+    expect(find.textContaining('۰ از '), findsWidgets);
+    await tester.drag(gameView, const Offset(-120, 0));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(game.runnerLane, 0);
+    await tester.drag(gameView, const Offset(120, 0));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(game.runnerLane, 1);
+
     await tester.tap(find.byTooltip('توقف'));
     await tester.pump();
     final distance = game.distance;
@@ -152,6 +168,30 @@ void main() {
     _runIntoObstacles(freshGame);
     await tester.pump();
     expect(find.text('پایان بازی'), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    try {
+      final capture = find.bySemanticsLabel('نگهبان دونده را گرفت');
+      expect(capture, findsOneWidget);
+      expect(freshGame.paused, isTrue);
+      final frozenTime = freshGame.elapsedTime;
+      final captureBounds = tester.getRect(capture);
+      final firstPose = await _renderPixels(tester, captureBounds);
+      final frozenTrack = await _renderGamePixels(tester, freshGame);
+      expect(frozenTrack.any((channel) => channel != 0), isTrue);
+      await tester.pump(const Duration(milliseconds: 330));
+      expect(
+        await _renderPixels(tester, captureBounds),
+        isNot(orderedEquals(firstPose)),
+      );
+      expect(
+        await _renderGamePixels(tester, freshGame),
+        orderedEquals(frozenTrack),
+      );
+      expect(freshGame.elapsedTime, frozenTime);
+    } finally {
+      semantics.dispose();
+    }
     final coins = freshGame.display.value.collectedCoins;
     expect(coins, greaterThan(0));
     expect(
@@ -489,4 +529,42 @@ void _steerToLane(SharifRushGame game, int lane) {
       game.swipeRight();
     }
   }
+}
+
+Future<Uint8List> _renderPixels(WidgetTester tester, Rect bounds) async {
+  final layer = tester.binding.renderViews.single.debugLayer! as OffsetLayer;
+  return (await tester.runAsync(() async {
+    final image = await layer.toImage(bounds);
+    try {
+      return await _imagePixels(image);
+    } finally {
+      image.dispose();
+    }
+  }))!;
+}
+
+Future<Uint8List> _renderGamePixels(
+  WidgetTester tester,
+  SharifRushGame game,
+) async {
+  final recorder = ui.PictureRecorder();
+  game.render(Canvas(recorder));
+  final picture = recorder.endRecording();
+  try {
+    return (await tester.runAsync(() async {
+      final image = await picture.toImage(430, 900);
+      try {
+        return await _imagePixels(image);
+      } finally {
+        image.dispose();
+      }
+    }))!;
+  } finally {
+    picture.dispose();
+  }
+}
+
+Future<Uint8List> _imagePixels(ui.Image image) async {
+  final bytes = (await image.toByteData())!;
+  return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
 }

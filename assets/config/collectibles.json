@@ -4,41 +4,41 @@
     "name": "جزوه",
     "coinValue": 5,
     "spawnWeight": 40,
-    "sprite": "assets/images/placeholder.png"
+    "sprite": "assets/images/lecture-notes.png"
   },
   {
     "id": "book",
     "name": "کتاب",
     "coinValue": 10,
     "spawnWeight": 25,
-    "sprite": "assets/images/placeholder.png"
+    "sprite": "assets/images/book.png"
   },
   {
     "id": "coffee",
     "name": "قهوه",
     "coinValue": 15,
     "spawnWeight": 15,
-    "sprite": "assets/images/placeholder.png"
+    "sprite": "assets/images/coffee.png"
   },
   {
     "id": "mobile-phone",
     "name": "گوشی",
     "coinValue": 20,
     "spawnWeight": 10,
-    "sprite": "assets/images/placeholder.png"
+    "sprite": "assets/images/mobile-phone.png"
   },
   {
     "id": "laptop",
     "name": "لپ‌تاپ",
     "coinValue": 30,
     "spawnWeight": 7,
-    "sprite": "assets/images/placeholder.png"
+    "sprite": "assets/images/laptop.png"
   },
   {
     "id": "student-id",
     "name": "کارت دانشجویی ویژه",
     "coinValue": 50,
     "spawnWeight": 3,
-    "sprite": "assets/images/placeholder.png"
+    "sprite": "assets/images/student-id.png"
   }
 ]
