@@ -1,0 +1,110 @@
+enum CharacterRole { runner, chaser }
+
+enum MissionObjective { books, survival, distance, coins, powerUps }
+
+class CharacterDefinition {
+  const CharacterDefinition({
+    required this.id,
+    required this.role,
+    required this.name,
+    required this.price,
+    required this.sprite,
+  });
+
+  final String id;
+  final CharacterRole role;
+  final String name;
+  final int price;
+  final String sprite;
+}
+
+class CollectibleDefinition {
+  const CollectibleDefinition({
+    required this.id,
+    required this.name,
+    required this.coinValue,
+    required this.spawnWeight,
+    required this.sprite,
+  });
+
+  final String id;
+  final String name;
+  final int coinValue;
+  final double spawnWeight;
+  final String sprite;
+}
+
+class MissionDefinition {
+  const MissionDefinition({
+    required this.id,
+    required this.objective,
+    required this.target,
+    required this.reward,
+  });
+
+  final String id;
+  final MissionObjective objective;
+  final int target;
+  final int reward;
+}
+
+class GameplayTuning {
+  const GameplayTuning({
+    required this.laneChangeSeconds,
+    required this.initialSpeed,
+    required this.speedIncreasePerSecond,
+    required this.maximumSpeed,
+    required this.reactionSeconds,
+    required this.collectibleMinInterval,
+    required this.collectibleMaxInterval,
+    required this.collectibleMinCount,
+    required this.collectibleMaxCount,
+    required this.initialLives,
+    required this.invulnerabilitySeconds,
+    required this.magnetSeconds,
+    required this.magnetReachSeconds,
+    required this.powerUpChance,
+    required this.shieldChance,
+    required this.powerUpCooldownSeconds,
+    required this.coinScoreMultiplier,
+  });
+
+  final double laneChangeSeconds;
+  final double initialSpeed;
+  final double speedIncreasePerSecond;
+  final double maximumSpeed;
+  final double reactionSeconds;
+  final double collectibleMinInterval;
+  final double collectibleMaxInterval;
+  final int collectibleMinCount;
+  final int collectibleMaxCount;
+  final int initialLives;
+  final double invulnerabilitySeconds;
+  final double magnetSeconds;
+  final double magnetReachSeconds;
+  final double powerUpChance;
+  final double shieldChance;
+  final double powerUpCooldownSeconds;
+  final int coinScoreMultiplier;
+}
+
+class GameConfiguration {
+  GameConfiguration({
+    required Iterable<CharacterDefinition> characters,
+    required Iterable<CollectibleDefinition> collectibles,
+    required Iterable<MissionDefinition> missions,
+    required this.gameplay,
+  }) : characters = List.unmodifiable(characters),
+       collectibles = List.unmodifiable(collectibles),
+       missions = List.unmodifiable(missions);
+
+  final List<CharacterDefinition> characters;
+  final List<CollectibleDefinition> collectibles;
+  final List<MissionDefinition> missions;
+  final GameplayTuning gameplay;
+
+  CharacterDefinition freeCharacter(CharacterRole role) =>
+      characters.firstWhere(
+        (character) => character.role == role && character.price == 0,
+      );
+}

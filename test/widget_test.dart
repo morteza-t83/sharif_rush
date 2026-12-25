@@ -1,30 +1,39 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:sharif_rush/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sharif_rush/app/app.dart';
+import 'package:sharif_rush/app/bootstrap.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('opens the Persian RTL menu and follows the Start route', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'playerProfile': '''
+        {"coinBalance": 75, "unlockedCharacterIds": ["runner-student", "chaser-guard"],
+         "selectedRunnerId": "runner-student", "selectedChaserId": "chaser-guard",
+         "leaderboard": [{"score": 120, "distance": 100.5, "collectedCoins": 10,
+                          "recordedAt": "2026-01-01T00:00:00Z"}],
+         "musicEnabled": true, "soundEffectsEnabled": true}
+      ''',
+    });
+    final data = (await tester.runAsync(loadAppData))!;
+    addTearDown(data.profile.dispose);
+    await tester.pumpWidget(SharifRushApp(data: data));
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    final title = find.text('دوندگی شریف');
+    expect(title, findsOneWidget);
+    expect(Directionality.of(tester.element(title)), TextDirection.rtl);
+    expect(find.text('برای تغییر مسیر، به چپ یا راست بکشید.'), findsOneWidget);
+    expect(find.text('بهترین امتیاز: ۱۲۰'), findsOneWidget);
+    expect(find.text('موجودی سکه: ۷۵'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.text('شروع'));
+    await tester.pumpAndSettle();
+    expect(find.text('مسیر مسابقه در حال آماده‌سازی است.'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(title, findsOneWidget);
   });
 }
