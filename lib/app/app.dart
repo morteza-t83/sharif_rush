@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../features/menu/main_menu.dart';
 import 'bootstrap.dart';
+import 'run_screen.dart';
 
 class SharifRushApp extends StatelessWidget {
   const SharifRushApp({super.key, this.data});
@@ -33,12 +34,9 @@ class SharifRushApp extends StatelessWidget {
               onStart: (context) => Navigator.pushNamed(context, _playRoute),
             ),
       routes: {
-        _playRoute: (context) => Scaffold(
-          appBar: AppBar(title: const Text('شروع')),
-          body: const SafeArea(
-            child: Center(child: Text('مسیر مسابقه در حال آماده‌سازی است.')),
-          ),
-        ),
+        if (appData != null)
+          _playRoute: (context) =>
+              RunScreen(tuning: appData.configuration.gameplay),
       },
     );
   }
