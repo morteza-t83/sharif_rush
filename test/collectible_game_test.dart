@@ -18,6 +18,91 @@ void main() {
     configuration = await loadConfiguration(rootBundle);
   });
 
+  test('fresh runs select three distinct missions and reset progress', () {
+    final selections = <String>{};
+    for (var seed = 0; seed < 10; seed++) {
+      final game = SharifRushGame(configuration, missionRandom: Random(seed));
+      addTearDown(game.onDispose);
+      final missions = game.display.value.missionProgress;
+      final ids = missions.map((entry) => entry.mission.id).toSet();
+      expect(ids, hasLength(3));
+      selections.add((ids.toList()..sort()).join(','));
+      expect(missions.map((entry) => entry.progress), everyElement(0));
+      game.update(2);
+      final survival = game.display.value.missionProgress.where(
+        (entry) => entry.mission.objective == MissionObjective.survival,
+      );
+      expect(survival.map((entry) => entry.progress), everyElement(2));
+    }
+    expect(selections.length, greaterThan(1));
+  });
+
+  test('book, distance and survival rewards use the fatal cutoff', () async {
+    final game = await courseWithPickup(
+      front: 37.75,
+      roll: .50,
+      missions: const [
+        MissionDefinition(
+          id: 'books',
+          objective: MissionObjective.books,
+          target: 1,
+          reward: 50,
+        ),
+        MissionDefinition(
+          id: 'time',
+          objective: MissionObjective.survival,
+          target: 5,
+          reward: 100,
+        ),
+        MissionDefinition(
+          id: 'distance',
+          objective: MissionObjective.distance,
+          target: 38,
+          reward: 75,
+        ),
+      ],
+    );
+    addTearDown(game.onDispose);
+    game.swipeRight();
+    game.update(8);
+    expect(game.isGameOver, isTrue);
+    expect(game.finishRun().missionRewardCoins, 125);
+    expect(game.finishRun().score, 58);
+  });
+
+  test('activation earns a mission reward without item coins', () async {
+    final game = await courseWithPickup(
+      front: 39.57,
+      powerUpChance: 1,
+      missions: const [
+        MissionDefinition(
+          id: 'power',
+          objective: MissionObjective.powerUps,
+          target: 1,
+          reward: 25,
+        ),
+        MissionDefinition(
+          id: 'time',
+          objective: MissionObjective.survival,
+          target: 60,
+          reward: 100,
+        ),
+        MissionDefinition(
+          id: 'distance',
+          objective: MissionObjective.distance,
+          target: 500,
+          reward: 75,
+        ),
+      ],
+    );
+    addTearDown(game.onDispose);
+    game.update(4.844 - game.elapsedTime);
+    game.swipeRight();
+    game.update(.1061);
+    expect(game.finishRun().missionRewardCoins, 25);
+    expect(game.finishRun().collectedCoins, 0);
+  });
+
   test('a tied shield pickup prevents damage', () async {
     final game = await courseWithPickup(front: 39.57, powerUpChance: 1);
     addTearDown(game.onDispose);
@@ -314,7 +399,10 @@ void main() {
   });
 
   test('a pickup tied with the fatal collision gets priority', () async {
-    final game = await courseWithPickup(front: 39.57);
+    final game = await courseWithPickup(
+      front: 39.57,
+      missions: coinMissionCatalog,
+    );
     addTearDown(game.onDispose);
     final item = game.collectibles.single;
     // Both expanded hitboxes cover depth 39.6. Enter them laterally at
@@ -324,12 +412,16 @@ void main() {
     game.update(.5);
     expect(game.isGameOver, isTrue);
     expect(game.elapsedTime, closeTo(4.95, 1e-9));
+    expect(game.finishRun().missionRewardCoins, 50);
     expect(game.display.value.collectedCoins, 5);
     expect(game.collectibles, isNot(contains(item)));
   });
 
   test('a pickup later in the fatal frame stays uncollected', () async {
-    final game = await courseWithPickup(front: 39.57);
+    final game = await courseWithPickup(
+      front: 39.57,
+      missions: coinMissionCatalog,
+    );
     addTearDown(game.onDispose);
     final item = game.collectibles.single;
     game.swipeRight();
@@ -340,6 +432,7 @@ void main() {
     expect(game.display.value.collectedCoins, 0);
     expect(game.display.value.score, 38);
     expect(game.collectibles, [item]);
+    expect(game.display.value.missionRewardCoins, 0);
     game.update(2);
     expect(game.display.value.collectedCoins, 0);
   });
@@ -376,11 +469,33 @@ Future<GameConfiguration> tune(Map<String, Object> overrides) async {
   );
 }
 
+const coinMissionCatalog = [
+  MissionDefinition(
+    id: 'coins',
+    objective: MissionObjective.coins,
+    target: 5,
+    reward: 50,
+  ),
+  MissionDefinition(
+    id: 'time',
+    objective: MissionObjective.survival,
+    target: 60,
+    reward: 100,
+  ),
+  MissionDefinition(
+    id: 'distance',
+    objective: MissionObjective.distance,
+    target: 500,
+    reward: 75,
+  ),
+];
+
 Future<SharifRushGame> courseWithPickup({
   required double front,
   double roll = .2,
   int lives = 1,
   double powerUpChance = 0,
+  List<MissionDefinition>? missions,
 }) async {
   final interval = front / 8 - 2;
   final config = await tune({
@@ -397,7 +512,15 @@ Future<SharifRushGame> courseWithPickup({
   // The obstacle draws place a cone between 38.75 and 39.55 meters in
   // lane 1. The item draws choose its type and the rightmost clear lane.
   final game = SharifRushGame(
-    config,
+    missions == null
+        ? config
+        : GameConfiguration(
+            characters: config.characters,
+            collectibles: config.collectibles,
+            gameplay: config.gameplay,
+            missions: missions,
+          ),
+    missionRandom: Random(0),
     random: const FixedRandom(0),
     collectibleRandom: FixedRandom(roll, last: true),
   );

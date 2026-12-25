@@ -67,7 +67,8 @@ class PlayerProfile {
       ));
     }
     return PlayerProfile(
-      coinBalance: coinBalance + result.collectedCoins,
+      coinBalance:
+          coinBalance + result.collectedCoins + result.missionRewardCoins,
       unlockedCharacterIds: unlockedCharacterIds,
       selectedRunnerId: selectedRunnerId,
       selectedChaserId: selectedChaserId,

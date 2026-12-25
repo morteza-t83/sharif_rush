@@ -100,6 +100,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('امتیاز: ۰'), findsOneWidget);
     expect(find.text('جان: ۳'), findsOneWidget);
+    expect(find.textContaining('۰ از '), findsNWidgets(3));
     expect(find.text('سکه: ۰'), findsOneWidget);
     expect(find.byTooltip('توقف'), findsOneWidget);
 
@@ -128,7 +129,9 @@ void main() {
     expect(game.runnerLane, 0);
 
     _collectFirstItem(game);
-    final abandonedCoins = game.display.value.collectedCoins;
+    final abandonedCoins =
+        game.display.value.collectedCoins +
+        game.display.value.missionRewardCoins;
     expect(abandonedCoins, greaterThan(0));
     Navigator.of(tester.element(gameView)).pop();
     await tester.pumpAndSettle();
@@ -155,6 +158,11 @@ void main() {
       find.text('سکه‌های جمع‌آوری‌شده: ${persianDigits(coins)}'),
       findsOneWidget,
     );
+    final reward = freshGame.display.value.missionRewardCoins;
+    expect(
+      find.text('پاداش مأموریت‌ها: ${persianDigits(reward)}'),
+      findsOneWidget,
+    );
     final score = freshGame.display.value.score;
     expect(find.text('امتیاز نهایی: ${persianDigits(score)}'), findsOneWidget);
     expect(
@@ -165,7 +173,10 @@ void main() {
       findsOneWidget,
     );
     expect(data.profile.profile.leaderboard, hasLength(3));
-    expect(data.profile.profile.coinBalance, 75 + abandonedCoins + coins);
+    expect(
+      data.profile.profile.coinBalance,
+      75 + abandonedCoins + coins + reward,
+    );
     expect(find.byTooltip('توقف'), findsNothing);
     final finalDistance = freshGame.distance;
     await tester.pump(const Duration(seconds: 2));
@@ -174,16 +185,23 @@ void main() {
     await tester.tap(find.text('شروع دوباره'));
     await tester.pump();
     expect(data.profile.profile.leaderboard, hasLength(3));
-    expect(data.profile.profile.coinBalance, 75 + abandonedCoins + coins);
+    expect(
+      data.profile.profile.coinBalance,
+      75 + abandonedCoins + coins + reward,
+    );
     expect(find.text('امتیاز: ۰'), findsOneWidget);
     expect(find.text('جان: ۳'), findsOneWidget);
+    expect(find.textContaining('۰ از '), findsNWidgets(3));
     expect(find.text('سکه: ۰'), findsOneWidget);
 
     Navigator.of(tester.element(gameView)).pop();
     await tester.pumpAndSettle();
     expect(title, findsOneWidget);
     expect(data.profile.profile.leaderboard, hasLength(3));
-    expect(data.profile.profile.coinBalance, 75 + abandonedCoins + coins);
+    expect(
+      data.profile.profile.coinBalance,
+      75 + abandonedCoins + coins + reward,
+    );
   });
 
   testWidgets('background during loading still requires explicit resume', (
@@ -277,7 +295,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('دوندگی شریف'), findsOneWidget);
     expect(data.profile.profile.leaderboard.single.score, abandoned.score);
-    expect(data.profile.profile.coinBalance, run.collectedCoins);
+    expect(
+      data.profile.profile.coinBalance,
+      run.collectedCoins + run.missionRewardCoins,
+    );
   });
 
   testWidgets('pause restart settles the old run and resets a damaged runner', (
@@ -316,16 +337,24 @@ void main() {
     expect(freshGame.elapsedTime, 0);
     expect(freshGame.distance, 0);
     expect(freshGame.invulnerabilityRemaining, 0);
-    expect(freshGame.display.value, (
-      score: 0,
-      remainingLives: 3,
-      collectedCoins: 0,
-      shieldActive: false,
-      magnetRemaining: 0.0,
-      pickupFeedback: null,
-    ));
+    final reset = freshGame.display.value;
+    expect(reset.score, 0);
+    expect(reset.remainingLives, 3);
+    expect(reset.collectedCoins, 0);
+    expect(reset.shieldActive, isFalse);
+    expect(reset.magnetRemaining, 0);
+    expect(reset.pickupFeedback, isNull);
+    expect(reset.missionRewardCoins, 0);
+    expect(reset.missionProgress, hasLength(3));
+    expect(
+      reset.missionProgress.map((entry) => entry.progress),
+      everyElement(0),
+    );
     expect(data.profile.profile.leaderboard.single.score, abandoned.score);
-    expect(data.profile.profile.coinBalance, abandoned.collectedCoins);
+    expect(
+      data.profile.profile.coinBalance,
+      abandoned.collectedCoins + abandoned.missionRewardCoins,
+    );
 
     await tester.pump();
     await tester.tap(find.byTooltip('توقف'));
@@ -334,7 +363,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('دوندگی شریف'), findsOneWidget);
     expect(data.profile.profile.leaderboard.single.score, abandoned.score);
-    expect(data.profile.profile.coinBalance, abandoned.collectedCoins);
+    expect(
+      data.profile.profile.coinBalance,
+      abandoned.collectedCoins + abandoned.missionRewardCoins,
+    );
   });
 
   testWidgets('a failed settlement remains retryable from the main menu', (
@@ -408,6 +440,7 @@ SharifRushGame _seededGame(GameConfiguration configuration) => SharifRushGame(
   configuration,
   random: Random(3),
   collectibleRandom: Random(7),
+  missionRandom: Random(11),
 );
 
 class _LoadingGame extends SharifRushGame {

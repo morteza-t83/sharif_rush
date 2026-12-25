@@ -8,6 +8,7 @@ class GameOverOverlay extends StatelessWidget {
     required this.score,
     required this.bestScore,
     required this.collectedCoins,
+    required this.missionRewardCoins,
     required this.onRestart,
     required this.onMenu,
     required this.saveNotice,
@@ -16,6 +17,7 @@ class GameOverOverlay extends StatelessWidget {
   final int score;
   final int bestScore;
   final int collectedCoins;
+  final int missionRewardCoins;
   final VoidCallback onRestart;
   final VoidCallback onMenu;
   final Widget saveNotice;
@@ -39,6 +41,7 @@ class GameOverOverlay extends StatelessWidget {
                 Text('امتیاز نهایی: ${persianDigits(score)}'),
                 Text('بهترین امتیاز: ${persianDigits(bestScore)}'),
                 Text('سکه‌های جمع‌آوری‌شده: ${persianDigits(collectedCoins)}'),
+                Text('پاداش مأموریت‌ها: ${persianDigits(missionRewardCoins)}'),
                 saveNotice,
                 FilledButton(
                   onPressed: onRestart,
