@@ -54,6 +54,11 @@ class PlayerProfile {
 
   int get bestScore => leaderboard.isEmpty ? 0 : leaderboard.first.score;
 
+  String selectedCharacterId(CharacterRole role) => switch (role) {
+    CharacterRole.runner => selectedRunnerId,
+    CharacterRole.chaser => selectedChaserId,
+  };
+
   PlayerProfile withSettledRun(RunResult result, DateTime recordedAt) {
     final entries = leaderboard.toList();
     if (result.score > 0) {
@@ -66,17 +71,44 @@ class PlayerProfile {
         recordedAt: recordedAt,
       ));
     }
-    return PlayerProfile(
+    return _copyWith(
       coinBalance:
           coinBalance + result.collectedCoins + result.missionRewardCoins,
-      unlockedCharacterIds: unlockedCharacterIds,
-      selectedRunnerId: selectedRunnerId,
-      selectedChaserId: selectedChaserId,
       leaderboard: entries.take(_leaderboardLimit),
-      musicEnabled: musicEnabled,
-      soundEffectsEnabled: soundEffectsEnabled,
     );
   }
+
+  PlayerProfile withPurchasedCharacter(CharacterDefinition character) =>
+      _copyWith(
+        coinBalance: coinBalance - character.price,
+        unlockedCharacterIds: {...unlockedCharacterIds, character.id},
+      );
+
+  PlayerProfile withSelectedCharacter(CharacterDefinition character) =>
+      _copyWith(
+        selectedRunnerId: character.role == CharacterRole.runner
+            ? character.id
+            : null,
+        selectedChaserId: character.role == CharacterRole.chaser
+            ? character.id
+            : null,
+      );
+
+  PlayerProfile _copyWith({
+    int? coinBalance,
+    Iterable<String>? unlockedCharacterIds,
+    String? selectedRunnerId,
+    String? selectedChaserId,
+    Iterable<LeaderboardEntry>? leaderboard,
+  }) => PlayerProfile(
+    coinBalance: coinBalance ?? this.coinBalance,
+    unlockedCharacterIds: unlockedCharacterIds ?? this.unlockedCharacterIds,
+    selectedRunnerId: selectedRunnerId ?? this.selectedRunnerId,
+    selectedChaserId: selectedChaserId ?? this.selectedChaserId,
+    leaderboard: leaderboard ?? this.leaderboard,
+    musicEnabled: musicEnabled,
+    soundEffectsEnabled: soundEffectsEnabled,
+  );
 
   Map<String, Object> toJson() => {
     'coinBalance': coinBalance,

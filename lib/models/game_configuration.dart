@@ -9,6 +9,7 @@ class CharacterDefinition {
     required this.name,
     required this.price,
     required this.sprite,
+    required this.shirtColor,
   });
 
   final String id;
@@ -16,6 +17,7 @@ class CharacterDefinition {
   final String name;
   final int price;
   final String sprite;
+  final int shirtColor;
 }
 
 class CollectibleDefinition {

@@ -18,6 +18,43 @@ void main() {
     configuration = await loadConfiguration(rootBundle);
   });
 
+  test('paid appearances leave movement, damage and scoring identical', () {
+    SharifRushGame createGame() => SharifRushGame(
+      configuration,
+      random: Random(3),
+      collectibleRandom: Random(7),
+      missionRandom: Random(11),
+    );
+    final free = createGame();
+    final paid = createGame()
+      ..setCharacterAppearances(
+        configuration.characters.singleWhere((c) => c.id == 'runner-campus'),
+        configuration.characters.singleWhere((c) => c.id == 'chaser-campus'),
+      );
+    addTearDown(free.onDispose);
+    addTearDown(paid.onDispose);
+
+    for (final game in [free, paid]) {
+      final obstacle = game.trackSections.first.obstacles.first;
+      steerTo(game, obstacle.hitbox.center.dx.round());
+      game.update(timeAtDistance(obstacle.hitbox.bottom + .5));
+    }
+    expect(free.display.value.remainingLives, 2);
+    expect(paid.runnerLane, free.runnerLane);
+    expect(paid.distance, free.distance);
+    expect(paid.forwardSpeed, free.forwardSpeed);
+    expect(
+      paid.display.value.remainingLives,
+      free.display.value.remainingLives,
+    );
+    expect(paid.invulnerabilityRemaining, free.invulnerabilityRemaining);
+    final freeResult = free.finishRun();
+    final paidResult = paid.finishRun();
+    expect(paidResult.score, freeResult.score);
+    expect(paidResult.collectedCoins, freeResult.collectedCoins);
+    expect(paidResult.missionRewardCoins, freeResult.missionRewardCoins);
+  });
+
   test('a large frame detects an obstacle between its endpoints', () {
     final game = SharifRushGame(
       configuration,

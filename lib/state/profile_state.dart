@@ -5,17 +5,43 @@ import '../models/player_profile.dart';
 import '../models/run_state.dart';
 import '../services/profile_store.dart';
 
+enum ShopResult {
+  success,
+  invalidCharacter,
+  alreadyUnlocked,
+  insufficientCoins,
+  locked,
+  saveFailed,
+}
+
 class ProfileState extends ChangeNotifier {
-  ProfileState._(this._profile, this._store, this._now);
+  ProfileState._(this._profile, this._store, this._configuration, this._now);
 
   PlayerProfile _profile;
   final ProfileStore _store;
+  final GameConfiguration _configuration;
   final DateTime Function() _now;
   final _pending = <RunResult, DateTime>{};
   // Keep the settlement marker only as long as the result is still reachable.
   final _settled = Expando<bool>();
-  Future<bool>? _settlementQueue;
+  Future<void>? _profileQueue;
   bool _settlementSaveFailed = false;
+
+  List<CharacterDefinition> get characters => _configuration.characters;
+
+  bool isUnlocked(CharacterDefinition character) =>
+      character.price == 0 ||
+      _profile.unlockedCharacterIds.contains(character.id);
+
+  CharacterDefinition selectedCharacter(CharacterRole role) {
+    final character = _characterById(_profile.selectedCharacterId(role));
+    return character != null && character.role == role && isUnlocked(character)
+        ? character
+        : _configuration.freeCharacter(role);
+  }
+
+  CharacterDefinition? _characterById(String id) =>
+      characters.where((character) => character.id == id).firstOrNull;
 
   PlayerProfile get profile => _profile;
   bool get settlementSaveFailed => _settlementSaveFailed;
@@ -28,7 +54,7 @@ class ProfileState extends ChangeNotifier {
     final saved = store.load();
     final profile = saved ?? PlayerProfile.fresh(configuration);
     if (saved == null) await store.save(profile);
-    return ProfileState._(profile, store, now ?? DateTime.now);
+    return ProfileState._(profile, store, configuration, now ?? DateTime.now);
   }
 
   Future<bool> settleRun(RunResult result) async {
@@ -39,11 +65,50 @@ class ProfileState extends ChangeNotifier {
     return _settled[result] == true;
   }
 
-  Future<bool> retryPendingSettlements() {
-    final previous = _settlementQueue ?? Future<void>.value();
-    final update = previous.then((_) => _savePendingSettlements());
-    _settlementQueue = update;
+  Future<bool> retryPendingSettlements() =>
+      _enqueueProfileUpdate(_savePendingSettlements);
+
+  Future<ShopResult> purchaseCharacter(String id) =>
+      _enqueueProfileUpdate(() async {
+        final character = _characterById(id);
+        if (character == null) return ShopResult.invalidCharacter;
+        if (isUnlocked(character)) return ShopResult.alreadyUnlocked;
+        if (_profile.coinBalance < character.price) {
+          return ShopResult.insufficientCoins;
+        }
+        return _saveShopUpdate(_profile.withPurchasedCharacter(character));
+      });
+
+  Future<ShopResult> selectCharacter(CharacterRole role, String id) =>
+      _enqueueProfileUpdate(() async {
+        final character = _characterById(id);
+        if (character == null || character.role != role) {
+          return ShopResult.invalidCharacter;
+        }
+        if (!isUnlocked(character)) return ShopResult.locked;
+        if (_profile.selectedCharacterId(role) == id) return ShopResult.success;
+        return _saveShopUpdate(_profile.withSelectedCharacter(character));
+      });
+
+  Future<T> _enqueueProfileUpdate<T>(Future<T> Function() action) {
+    final previous = _profileQueue ?? Future<void>.value();
+    final update = previous.then((_) => action());
+    _profileQueue = update.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
     return update;
+  }
+
+  Future<ShopResult> _saveShopUpdate(PlayerProfile updated) async {
+    try {
+      await _store.save(updated);
+    } catch (_) {
+      return ShopResult.saveFailed;
+    }
+    _profile = updated;
+    notifyListeners();
+    return ShopResult.success;
   }
 
   Future<bool> _savePendingSettlements() async {
