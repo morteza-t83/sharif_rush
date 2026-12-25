@@ -1,0 +1,25 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+typedef TrackPoint = ({Offset position, double scale});
+
+class TrackProjection {
+  static const nearDepth = -8.0;
+
+  Size viewport = Size.zero;
+
+  Offset get vanishingPoint =>
+      Offset(viewport.width / 2, viewport.height * .37);
+
+  TrackPoint project(double lane, double depth) {
+    // Depth is measured in logical meters ahead of the runner.
+    final perspective = 20 / (20 + math.max(nearDepth, depth));
+    final width = math.min(viewport.width, viewport.height * .75);
+    return (
+      position:
+          vanishingPoint +
+          Offset(lane * width * .23, viewport.height * .38) * perspective,
+      scale: width * .17 * perspective,
+    );
+  }
+}

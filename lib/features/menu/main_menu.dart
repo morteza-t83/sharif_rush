@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/persian_digits.dart';
 import '../../state/profile_state.dart';
 
 class MainMenu extends StatelessWidget {
@@ -36,11 +37,11 @@ class MainMenu extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'بهترین امتیاز: ${_persianDigits(player.bestScore)}',
+                                'بهترین امتیاز: ${persianDigits(player.bestScore)}',
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'موجودی سکه: ${_persianDigits(player.coinBalance)}',
+                                'موجودی سکه: ${persianDigits(player.coinBalance)}',
                               ),
                             ],
                           ),
@@ -61,12 +62,4 @@ class MainMenu extends StatelessWidget {
       ),
     );
   }
-}
-
-String _persianDigits(int number) {
-  const digits = '۰۱۲۳۴۵۶۷۸۹';
-  return number.toString().replaceAllMapped(
-    RegExp(r'[0-9]'),
-    (match) => digits[int.parse(match[0]!)],
-  );
 }
