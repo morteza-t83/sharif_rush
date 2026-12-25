@@ -1,15 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import '../features/leaderboard/leaderboard_screen.dart';
 import '../features/menu/main_menu.dart';
+import '../game/sharif_rush_game.dart';
+import '../models/game_configuration.dart';
 import 'bootstrap.dart';
 import 'run_screen.dart';
 
 class SharifRushApp extends StatelessWidget {
-  const SharifRushApp({super.key, this.data});
+  const SharifRushApp({
+    super.key,
+    this.data,
+    this.createGame = SharifRushGame.new,
+  });
 
   static const _playRoute = '/play';
+  static const _leaderboardRoute = '/leaderboard';
   final AppData? data;
+  final SharifRushGame Function(GameConfiguration) createGame;
 
   @override
   Widget build(BuildContext context) {
@@ -32,11 +41,18 @@ class SharifRushApp extends StatelessWidget {
           : MainMenu(
               profile: appData.profile,
               onStart: (context) => Navigator.pushNamed(context, _playRoute),
+              onLeaderboard: (context) =>
+                  Navigator.pushNamed(context, _leaderboardRoute),
             ),
       routes: {
         if (appData != null)
-          _playRoute: (context) =>
-              RunScreen(configuration: appData.configuration),
+          _leaderboardRoute: (context) =>
+              LeaderboardScreen(profile: appData.profile),
+        if (appData != null)
+          _playRoute: (context) => RunScreen(
+            createGame: () => createGame(appData.configuration),
+            profile: appData.profile,
+          ),
       },
     );
   }

@@ -34,6 +34,8 @@ Keep component and system responsibilities distinct. Favor direct collaboration 
 
 Score is derived directly from `RunState`. Profile management handles run settlement and persistent updates rather than delegating these operations to gameplay systems.
 
+The run screen requests settlement at GameOver, before starting a replacement run, or when the run route returns to the main menu. The coordinator freezes the run and returns the same immutable result for repeated requests. Profile management queues these results in recording order and updates the confirmed balance and leaderboard only after a successful save. Failed results stay in memory and can be retried from GameOver or the main menu.
+
 ## Track projection
 
 `TrackProjection`, located in `lib/game/track/`, maps logical lateral and longitudinal coordinates to screen position and visual scale. All track components share this projection for consistent lane geometry and perspective. The projection adapts to viewport size; gameplay movement, collision detection, and spawning remain independent of it.

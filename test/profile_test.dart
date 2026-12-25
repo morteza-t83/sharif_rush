@@ -1,12 +1,147 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sharif_rush/models/run_state.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
 import 'package:sharif_rush/services/profile_store.dart';
 import 'package:sharif_rush/state/profile_state.dart';
 
+import 'support/test_profile_store.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('settles each run once and restores its coins and record', () async {
+    SharedPreferences.setMockInitialValues({});
+    final configuration = await loadConfiguration(rootBundle);
+    final preferences = await SharedPreferences.getInstance();
+    final store = ProfileStore(preferences);
+    final recordedAt = DateTime.utc(2026, 1, 2);
+    final state = await ProfileState.open(
+      store,
+      configuration,
+      now: () => recordedAt,
+    );
+    addTearDown(state.dispose);
+    final first = RunResult(score: 21, distance: 15.5, collectedCoins: 3);
+    final second = RunResult(score: 21, distance: 15.5, collectedCoins: 3);
+
+    expect(await state.settleRun(first), isTrue);
+    expect(await state.settleRun(first), isTrue);
+    expect(await state.settleRun(second), isTrue);
+    await preferences.reload();
+    final restored = await ProfileState.open(store, configuration);
+    addTearDown(restored.dispose);
+    expect(restored.profile.coinBalance, 6);
+    expect(restored.profile.bestScore, 21);
+    expect(restored.profile.leaderboard, [
+      (score: 21, distance: 15.5, collectedCoins: 3, recordedAt: recordedAt),
+      (score: 21, distance: 15.5, collectedCoins: 3, recordedAt: recordedAt),
+    ]);
+  });
+
+  test('retains failed results and serializes conflicting retries', () async {
+    SharedPreferences.setMockInitialValues({});
+    final configuration = await loadConfiguration(rootBundle);
+    final store = TestProfileStore(await SharedPreferences.getInstance());
+    final start = DateTime.utc(2026, 1, 2);
+    var now = start;
+    final state = await ProfileState.open(store, configuration, now: () => now);
+    addTearDown(state.dispose);
+    final first = RunResult(score: 20, distance: 12, collectedCoins: 4);
+    final second = RunResult(score: 20, distance: 16, collectedCoins: 2);
+
+    store.beforeSave = () async => throw StateError('Save failed');
+    expect(await state.settleRun(first), isFalse);
+    expect(state.settlementSaveFailed, isTrue);
+    expect(state.profile.coinBalance, 0);
+    expect(state.profile.leaderboard, isEmpty);
+    expect(store.load()!.coinBalance, 0);
+
+    final saveStarted = Completer<void>();
+    final unblock = Completer<void>();
+    var attempts = 0;
+    store.beforeSave = () async {
+      if (++attempts == 1) saveStarted.complete();
+      await unblock.future;
+    };
+    now = start.add(const Duration(days: 1));
+    final retry = state.retryPendingSettlements();
+    await saveStarted.future;
+    final settle = state.settleRun(second);
+    final duplicate = state.settleRun(first);
+    await Future<void>.delayed(Duration.zero);
+    expect(attempts, 1);
+    expect(state.profile.coinBalance, 0);
+
+    unblock.complete();
+    expect(await Future.wait([retry, settle, duplicate]), everyElement(isTrue));
+    expect(attempts, 2);
+    expect(state.settlementSaveFailed, isFalse);
+    expect(state.profile.coinBalance, 6);
+    expect(state.profile.leaderboard.map((entry) => entry.distance), [12, 16]);
+    expect(state.profile.leaderboard.map((entry) => entry.recordedAt), [
+      start,
+      now,
+    ]);
+    expect(store.load()!.toJson(), state.profile.toJson());
+  });
+
+  test(
+    'keeps the top ten positive scores in recording order on ties',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final configuration = await loadConfiguration(rootBundle);
+      final store = ProfileStore(await SharedPreferences.getInstance());
+      final state = await ProfileState.open(store, configuration);
+      addTearDown(state.dispose);
+      expect(
+        await state.settleRun(
+          RunResult(score: 0, distance: 0.7, collectedCoins: 0),
+        ),
+        isTrue,
+      );
+      expect(state.profile.leaderboard, isEmpty);
+      expect(state.profile.bestScore, 0);
+      for (final (score, distance) in [
+        (3, 3.1),
+        (8, 8.0),
+        (3, 3.2),
+        (12, 12.0),
+        (11, 11.0),
+        (10, 10.0),
+        (9, 9.0),
+        (7, 7.0),
+        (6, 6.0),
+        (5, 5.0),
+        (4, 4.0),
+        (3, 3.3),
+      ]) {
+        expect(
+          await state.settleRun(
+            RunResult(score: score, distance: distance, collectedCoins: 0),
+          ),
+          isTrue,
+        );
+      }
+      expect(state.profile.bestScore, 12);
+      expect(state.profile.leaderboard.map((entry) => entry.score), [
+        12,
+        11,
+        10,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+      ]);
+      expect(state.profile.leaderboard.last.distance, 3.1);
+    },
+  );
 
   test('initializes and restores the default profile', () async {
     SharedPreferences.setMockInitialValues({});
