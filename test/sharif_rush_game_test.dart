@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui';
 
 import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
@@ -96,6 +97,36 @@ void main() {
     expect(game.display.value.remainingLives, lessThan(2));
   });
 
+  test('backgrounding freezes an active lane change until explicit resume', () {
+    final game = SharifRushGame(
+      configuration,
+      random: Random(3),
+      collectibleRandom: Random(7),
+    );
+    addTearDown(game.onDispose);
+    game.swipeRight();
+    game.update(.1);
+    final distance = game.distance;
+
+    game.lifecycleStateChange(AppLifecycleState.paused);
+    expect(game.phase.value, RunPhase.paused);
+    game.lifecycleStateChange(AppLifecycleState.resumed);
+    game.resumeEngine();
+    game.swipeLeft();
+    game.update(5);
+
+    expect(game.paused, isTrue);
+    expect(game.elapsedTime, .1);
+    expect(game.distance, distance);
+    expect(game.runnerLane, .5);
+
+    game.resumeRun();
+    game.update(.1);
+    expect(game.paused, isFalse);
+    expect(game.elapsedTime, .2);
+    expect(game.runnerLane, 1);
+  });
+
   test('an obstacle cannot damage again after invulnerability expires during overlap', () async {
     const path = 'assets/config/gameplay.json';
     final source = await rootBundle.loadString(path);
@@ -146,6 +177,7 @@ void main() {
       replay.update(.013);
     }
     expect(game.isGameOver, isTrue);
+    expect(game.phase.value, RunPhase.gameOver);
     expect(game.paused, isTrue);
     final centerImpacts = game.trackSections
         .expand((s) => s.obstacles)

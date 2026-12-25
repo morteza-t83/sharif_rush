@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../game/overlays/game_over_overlay.dart';
+import '../game/overlays/pause_overlay.dart';
 import '../game/overlays/run_hud.dart';
 import '../game/sharif_rush_game.dart';
 import '../state/profile_state.dart';
@@ -20,37 +21,89 @@ class RunScreen extends StatefulWidget {
   State<RunScreen> createState() => _RunScreenState();
 }
 
-class _RunScreenState extends State<RunScreen> {
+class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   late SharifRushGame _game;
   double? _swipeStartX;
+  bool _settlementRequested = false;
 
   @override
   void initState() {
     super.initState();
     _game = _newGame();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The route receives interruptions during loading, before Flame attaches.
+    _game.lifecycleStateChange(state);
   }
 
   SharifRushGame _newGame() =>
-      widget.createGame()..display.addListener(_settleOnGameOver);
+      widget.createGame()..phase.addListener(_handlePhaseChange);
 
-  void _settleOnGameOver() {
-    if (_game.isGameOver) _settleRun();
+  void _handlePhaseChange() {
+    _swipeStartX = null;
+    if (_game.phase.value == RunPhase.gameOver) _settleRun();
   }
 
-  void _settleRun() => unawaited(widget.profile.settleRun(_game.finishRun()));
+  void _settleRun() {
+    if (_settlementRequested) return;
+    _settlementRequested = true;
+    unawaited(widget.profile.settleRun(_game.finishRun()));
+  }
 
   void _restart() {
+    if (_game.phase.value == RunPhase.playing) return;
     _settleRun();
-    _game.display.removeListener(_settleOnGameOver);
+    _game.phase.removeListener(_handlePhaseChange);
     setState(() {
       _swipeStartX = null;
+      _settlementRequested = false;
       _game = _newGame();
     });
   }
 
+  void _returnToMenu() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    _settleRun();
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _handleBack() async {
+    switch (_game.phase.value) {
+      case RunPhase.playing:
+        _game.pauseRun();
+      case RunPhase.paused:
+        final leave = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('خروج از بازی؟'),
+            content: const Text(
+              'نتیجهٔ این دور ذخیره می‌شود و به منوی اصلی برمی‌گردید.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('انصراف'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('خروج از بازی'),
+              ),
+            ],
+          ),
+        );
+        if (leave == true) _returnToMenu();
+      case RunPhase.gameOver:
+        _returnToMenu();
+    }
+  }
+
   @override
   void dispose() {
-    _game.display.removeListener(_settleOnGameOver);
+    WidgetsBinding.instance.removeObserver(this);
+    _game.phase.removeListener(_handlePhaseChange);
     super.dispose();
   }
 
@@ -71,8 +124,13 @@ class _RunScreenState extends State<RunScreen> {
 
   @override
   Widget build(BuildContext context) => PopScope<void>(
+    canPop: false,
     onPopInvokedWithResult: (didPop, _) {
-      if (didPop) _settleRun();
+      if (didPop) {
+        _settleRun();
+      } else {
+        unawaited(_handleBack());
+      }
     },
     child: Scaffold(
       body: SafeArea(
@@ -87,29 +145,20 @@ class _RunScreenState extends State<RunScreen> {
               onHorizontalDragUpdate: _steer,
               child: GameWidget(key: ObjectKey(_game), game: _game),
             ),
-            ValueListenableBuilder(
-              valueListenable: _game.display,
-              builder: (context, run, child) => _game.isGameOver
-                  ? ListenableBuilder(
-                      listenable: widget.profile,
-                      builder: (context, child) => GameOverOverlay(
-                        score: run.score,
-                        bestScore: widget.profile.profile.bestScore,
-                        collectedCoins: run.collectedCoins,
-                        onRestart: _restart,
-                        onMenu: () => Navigator.of(context).pop(),
-                        saveNotice: child!,
-                      ),
-                      child: SettlementSaveNotice(profile: widget.profile),
-                    )
-                  : child!,
+            ValueListenableBuilder<RunPhase>(
+              valueListenable: _game.phase,
+              builder: (context, phase, child) => switch (phase) {
+                RunPhase.playing => child!,
+                RunPhase.paused => PauseOverlay(
+                  onResume: _game.resumeRun,
+                  onRestart: _restart,
+                  onMenu: _returnToMenu,
+                ),
+                RunPhase.gameOver => _buildGameOver(),
+              },
               child: Align(
                 alignment: Alignment.topCenter,
-                child: RunHud(
-                  display: _game.display,
-                  isPaused: _game.manuallyPaused,
-                  onTogglePause: () => setState(_game.togglePause),
-                ),
+                child: RunHud(display: _game.display, onPause: _game.pauseRun),
               ),
             ),
           ],
@@ -117,4 +166,20 @@ class _RunScreenState extends State<RunScreen> {
       ),
     ),
   );
+
+  Widget _buildGameOver() {
+    final run = _game.display.value;
+    return ListenableBuilder(
+      listenable: widget.profile,
+      builder: (context, child) => GameOverOverlay(
+        score: run.score,
+        bestScore: widget.profile.profile.bestScore,
+        collectedCoins: run.collectedCoins,
+        onRestart: _restart,
+        onMenu: _returnToMenu,
+        saveNotice: child!,
+      ),
+      child: SettlementSaveNotice(profile: widget.profile),
+    );
+  }
 }

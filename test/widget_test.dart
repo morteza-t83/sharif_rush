@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flame/game.dart';
@@ -33,11 +34,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: RunHud(
-            display: game.display,
-            isPaused: false,
-            onTogglePause: game.togglePause,
-          ),
+          body: RunHud(display: game.display, onPause: game.pauseRun),
         ),
       ),
     );
@@ -118,12 +115,12 @@ void main() {
     await tester.tap(find.byTooltip('توقف'));
     await tester.pump();
     final distance = game.distance;
-    await tester.drag(gameView, const Offset(-120, 0));
+    await tester.dragFrom(tester.getCenter(gameView), const Offset(-120, 0));
     await tester.pump(const Duration(seconds: 1));
     expect(game.distance, distance);
     expect(game.runnerLane, 1);
 
-    await tester.tap(find.byTooltip('ادامه'));
+    await tester.tap(find.text('ادامه'));
     await tester.pump();
     await tester.drag(gameView, const Offset(-120, 0));
     await tester.pump(const Duration(milliseconds: 250));
@@ -189,6 +186,154 @@ void main() {
     expect(data.profile.profile.coinBalance, 75 + abandonedCoins + coins);
   });
 
+  testWidgets('background during loading still requires explicit resume', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final data = (await tester.runAsync(loadAppData))!;
+    addTearDown(data.profile.dispose);
+    final ready = Completer<void>();
+    final game = _LoadingGame(data.configuration, ready.future);
+    await tester.pumpWidget(SharifRushApp(data: data, createGame: (_) => game));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('شروع'));
+    await tester.pump();
+    expect(game.isMounted, isFalse);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    ready.complete();
+    await tester.pumpAndSettle();
+
+    expect(game.isMounted, isTrue);
+    expect(game.elapsedTime, 0);
+    expect(find.text('ادامه'), findsOneWidget);
+    await tester.tap(find.text('ادامه'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(game.elapsedTime, greaterThan(0));
+  });
+
+  testWidgets('background and Back pause the run until the player acts', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final data = (await tester.runAsync(loadAppData))!;
+    addTearDown(data.profile.dispose);
+    await tester.pumpWidget(SharifRushApp(data: data, createGame: _seededGame));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('شروع'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final gameView = find.byType(GameWidget<SharifRushGame>);
+    final game = tester.widget<GameWidget<SharifRushGame>>(gameView).game!;
+    await tester.pump();
+    _collectFirstItem(game);
+    final elapsed = game.elapsedTime;
+    final distance = game.distance;
+    final lane = game.runnerLane;
+    final run = game.display.value;
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 2));
+    final resume = find.text('ادامه');
+    expect(resume, findsOneWidget);
+    expect(Directionality.of(tester.element(resume)), TextDirection.rtl);
+    expect(game.elapsedTime, elapsed);
+    expect(game.distance, distance);
+    expect(game.runnerLane, lane);
+    expect(game.display.value, run);
+
+    await tester.tap(resume);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(game.elapsedTime, greaterThan(elapsed));
+    expect(
+      tester.widget<GameWidget<SharifRushGame>>(gameView).game,
+      same(game),
+    );
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(resume, findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    final pausedTime = game.elapsedTime;
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text('انصراف'));
+    await tester.pumpAndSettle();
+    expect(resume, findsOneWidget);
+    expect(game.elapsedTime, pausedTime);
+    expect(data.profile.profile.leaderboard, isEmpty);
+    final abandoned = game.display.value;
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('خروج از بازی'));
+    await tester.pumpAndSettle();
+    expect(find.text('دوندگی شریف'), findsOneWidget);
+    expect(data.profile.profile.leaderboard.single.score, abandoned.score);
+    expect(data.profile.profile.coinBalance, run.collectedCoins);
+  });
+
+  testWidgets('pause restart settles the old run and resets a damaged runner', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final data = (await tester.runAsync(loadAppData))!;
+    addTearDown(data.profile.dispose);
+    await tester.pumpWidget(SharifRushApp(data: data, createGame: _seededGame));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('شروع'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final gameView = find.byType(GameWidget<SharifRushGame>);
+    final game = tester.widget<GameWidget<SharifRushGame>>(gameView).game!;
+    await tester.pump();
+    _collectFirstItem(game);
+    _hitNextObstacle(game);
+    expect(game.display.value.remainingLives, inInclusiveRange(1, 2));
+    _steerToLane(game, 1);
+    game.update(.4);
+    expect(game.invulnerabilityRemaining, greaterThan(0));
+    expect(game.runnerLane, 1);
+    final abandoned = game.display.value;
+    expect(abandoned.collectedCoins, greaterThan(0));
+
+    await tester.tap(find.byTooltip('توقف'));
+    await tester.pump();
+    await tester.tap(find.text('شروع دوباره'));
+    await tester.pump();
+    final freshGame = tester.widget<GameWidget<SharifRushGame>>(gameView).game!;
+    expect(freshGame, isNot(same(game)));
+    expect(freshGame.phase.value, RunPhase.playing);
+    expect(freshGame.runnerLane, 0);
+    expect(freshGame.elapsedTime, 0);
+    expect(freshGame.distance, 0);
+    expect(freshGame.invulnerabilityRemaining, 0);
+    expect(freshGame.display.value, (
+      score: 0,
+      remainingLives: 3,
+      collectedCoins: 0,
+    ));
+    expect(data.profile.profile.leaderboard.single.score, abandoned.score);
+    expect(data.profile.profile.coinBalance, abandoned.collectedCoins);
+
+    await tester.pump();
+    await tester.tap(find.byTooltip('توقف'));
+    await tester.pump();
+    await tester.tap(find.text('بازگشت به منوی اصلی'));
+    await tester.pumpAndSettle();
+    expect(find.text('دوندگی شریف'), findsOneWidget);
+    expect(data.profile.profile.leaderboard.single.score, abandoned.score);
+    expect(data.profile.profile.coinBalance, abandoned.collectedCoins);
+  });
+
   testWidgets('a failed settlement remains retryable from the main menu', (
     tester,
   ) async {
@@ -209,7 +354,11 @@ void main() {
     final gameView = find.byType(GameWidget<SharifRushGame>);
     final game = tester.widget<GameWidget<SharifRushGame>>(gameView).game!;
     await tester.pump();
-    store.beforeSave = () async => throw StateError('Save failed');
+    var saveAttempts = 0;
+    store.beforeSave = () async {
+      saveAttempts++;
+      throw StateError('Save failed');
+    };
     _collectFirstItem(game);
     _runIntoObstacles(game);
     final score = game.display.value.score;
@@ -218,11 +367,12 @@ void main() {
     await tester.pump();
     expect(find.text('ذخیرهٔ نتیجه انجام نشد.').hitTestable(), findsOneWidget);
 
-    await tester.tap(find.text('بازگشت به منوی اصلی'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('بهترین امتیاز: ۰'), findsOneWidget);
     expect(find.text('موجودی سکه: ۰'), findsOneWidget);
     expect(find.text('ذخیرهٔ نتیجه انجام نشد.'), findsOneWidget);
+    expect(saveAttempts, 1);
 
     store.beforeSave = null;
     await tester.tap(find.text('تلاش دوباره برای ذخیره'));
@@ -231,6 +381,23 @@ void main() {
     expect(find.text('بهترین امتیاز: ${persianDigits(score)}'), findsOneWidget);
     expect(find.text('موجودی سکه: ${persianDigits(coins)}'), findsOneWidget);
     expect(store.load()!.leaderboard.single.score, score);
+
+    final platformCalls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        platformCalls.add(call.method);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    expect(await tester.binding.handlePopRoute(), isFalse);
+    expect(platformCalls, contains('SystemNavigator.pop'));
   });
 }
 
@@ -239,6 +406,19 @@ SharifRushGame _seededGame(GameConfiguration configuration) => SharifRushGame(
   random: Random(3),
   collectibleRandom: Random(7),
 );
+
+class _LoadingGame extends SharifRushGame {
+  _LoadingGame(super.configuration, this.loadGate)
+    : super(random: Random(3), collectibleRandom: Random(7));
+
+  final Future<void> loadGate;
+
+  @override
+  Future<void> onLoad() async {
+    await loadGate;
+    await super.onLoad();
+  }
+}
 
 void _collectFirstItem(SharifRushGame game) {
   game.update(3 - game.elapsedTime);
@@ -251,14 +431,17 @@ void _runIntoObstacles(SharifRushGame game) {
   // Steer into a visible obstacle after each invulnerability window.
   final lives = game.display.value.remainingLives;
   for (var hit = 0; hit < lives && !game.isGameOver; hit++) {
-    final minimumDepth =
-        game.forwardSpeed * (game.invulnerabilityRemaining + .5);
-    final obstacle = game.trackSections
-        .expand((section) => section.obstacles)
-        .firstWhere((item) => item.hitbox.top > game.distance + minimumDepth);
-    _steerToLane(game, obstacle.hitbox.center.dx.round());
-    game.update((obstacle.hitbox.top - game.distance) / game.forwardSpeed);
+    _hitNextObstacle(game);
   }
+}
+
+void _hitNextObstacle(SharifRushGame game) {
+  final minimumDepth = game.forwardSpeed * (game.invulnerabilityRemaining + .5);
+  final obstacle = game.trackSections
+      .expand((section) => section.obstacles)
+      .firstWhere((item) => item.hitbox.top > game.distance + minimumDepth);
+  _steerToLane(game, obstacle.hitbox.center.dx.round());
+  game.update((obstacle.hitbox.top - game.distance) / game.forwardSpeed);
 }
 
 void _steerToLane(SharifRushGame game, int lane) {

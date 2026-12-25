@@ -18,6 +18,8 @@ import 'systems/spawn_system.dart';
 import 'track/track_projection.dart';
 import 'track/track_section.dart';
 
+enum RunPhase { playing, paused, gameOver }
+
 class SharifRushGame extends FlameGame {
   SharifRushGame(
     GameConfiguration configuration, {
@@ -60,7 +62,7 @@ class SharifRushGame extends FlameGame {
     laneChangeSeconds: _tuning.laneChangeSeconds,
   );
   late final _display = ValueNotifier<RunDisplay>(_runDisplay);
-  bool _manuallyPaused = false;
+  final _phase = ValueNotifier(RunPhase.playing);
   RunResult? _finalResult;
 
   RunDisplay get _runDisplay => (
@@ -70,12 +72,12 @@ class SharifRushGame extends FlameGame {
   );
 
   ValueListenable<RunDisplay> get display => _display;
+  ValueListenable<RunPhase> get phase => _phase;
   double get runnerLane => _runner.lane;
   double get distance => _run.distance;
   double get elapsedTime => _run.elapsedTime;
   double get invulnerabilityRemaining => _run.invulnerabilityRemaining;
   double get forwardSpeed => _difficulty.speedAt(_run.elapsedTime);
-  bool get manuallyPaused => _manuallyPaused;
   bool get isGameOver => _run.remainingLives == 0;
   List<TrackSection> get trackSections => List.unmodifiable(_sections);
   List<CollectiblePlacement> get collectibles =>
@@ -92,18 +94,40 @@ class SharifRushGame extends FlameGame {
   }
 
   void togglePause() {
-    if (isGameOver || _finalResult != null) return;
-    _manuallyPaused = !_manuallyPaused;
-    if (_manuallyPaused) {
-      pauseEngine();
+    if (_phase.value == RunPhase.paused) {
+      resumeRun();
     } else {
-      resumeEngine();
+      pauseRun();
     }
+  }
+
+  void pauseRun() {
+    if (_phase.value != RunPhase.playing || _finalResult != null) return;
+    pauseEngine();
+    _phase.value = RunPhase.paused;
+  }
+
+  void resumeRun() {
+    if (_phase.value != RunPhase.paused || _finalResult != null) return;
+    super.resumeEngine();
+    _phase.value = RunPhase.playing;
+  }
+
+  @override
+  void lifecycleStateChange(AppLifecycleState state) {
+    // Pause before Flame handles the lifecycle event so it does not mark the
+    // pause for automatic resume when the app returns to the foreground.
+    if (state != AppLifecycleState.resumed) pauseRun();
+    super.lifecycleStateChange(state);
   }
 
   @override
   void resumeEngine() {
-    if (!isGameOver && _finalResult == null) super.resumeEngine();
+    if (_phase.value == RunPhase.playing &&
+        !isGameOver &&
+        _finalResult == null) {
+      super.resumeEngine();
+    }
   }
 
   RunResult finishRun() {
@@ -175,6 +199,7 @@ class SharifRushGame extends FlameGame {
     super.update(_run.elapsedTime - frameStart);
     if (isGameOver) pauseEngine();
     _display.value = _runDisplay;
+    if (isGameOver) _phase.value = RunPhase.gameOver;
   }
 
   double _resolveContacts(double start, double end) {
@@ -268,6 +293,7 @@ class SharifRushGame extends FlameGame {
   @override
   void onDispose() {
     _display.dispose();
+    _phase.dispose();
     super.onDispose();
   }
 }
