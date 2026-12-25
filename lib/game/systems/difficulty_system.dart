@@ -23,4 +23,20 @@ class DifficultySystem {
         (tuning.initialSpeed + speedAt(rampTime)) * rampTime / 2;
     return rampDistance + (elapsedTime - rampTime) * tuning.maximumSpeed;
   }
+
+  double timeAtDistance(double distance) {
+    final acceleration = tuning.speedIncreasePerSecond;
+    if (acceleration == 0) return distance / tuning.initialSpeed;
+
+    final capTime = (tuning.maximumSpeed - tuning.initialSpeed) / acceleration;
+    final capDistance = distanceAt(capTime);
+    if (distance >= capDistance) {
+      return capTime + (distance - capDistance) / tuning.maximumSpeed;
+    }
+    final initialSpeed = tuning.initialSpeed;
+    final speed = math.sqrt(
+      initialSpeed * initialSpeed + 2 * acceleration * distance,
+    );
+    return 2 * distance / (initialSpeed + speed);
+  }
 }

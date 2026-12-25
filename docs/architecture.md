@@ -51,6 +51,8 @@ Score is derived directly from `RunState`. Profile management handles run settle
 
 When a collision removes the final life, finalize timers, distance, item collection, and mission progress at the collision time, stop further gameplay events, settle the run, and enter `GameOver`. The frame must not advance or award progress beyond the fatal collision.
 
+Obstacle sections reserve a clear lane before placing hazards. The next section starts far enough ahead for the runner's rear to clear the previous section, then for reaction and lateral travel at the increasing forward speed, with room for the runner's front before the new section. The collision system converts longitudinal contact bounds to active run time using the same speed curve that advances the runner, then intersects them with lateral contact bounds. This also handles a lane change that ends partway through a frame.
+
 ## UI state management
 
 - Use Flutter's built-in `ChangeNotifier` for profile, shop, and leaderboard state.

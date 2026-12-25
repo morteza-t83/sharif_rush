@@ -78,5 +78,37 @@ void main() {
     expect(freshGame, isNot(same(game)));
     expect(freshGame.runnerLane, 0);
     expect(find.text('امتیاز: ۰'), findsOneWidget);
+
+    await tester.pump();
+    // Steer into a visible obstacle after each invulnerability window.
+    for (var hit = 0; hit < 3 && !freshGame.isGameOver; hit++) {
+      final minimumDepth =
+          freshGame.forwardSpeed * (freshGame.invulnerabilityRemaining + .5);
+      final obstacle = freshGame.trackSections
+          .expand((s) => s.obstacles)
+          .firstWhere((o) => o.hitbox.top > freshGame.distance + minimumDepth);
+      final delta =
+          obstacle.hitbox.center.dx.round() - freshGame.runnerLane.round();
+      for (var step = 0; step < delta.abs(); step++) {
+        if (delta < 0) {
+          freshGame.swipeLeft();
+        } else {
+          freshGame.swipeRight();
+        }
+      }
+      freshGame.update(
+        (obstacle.hitbox.top - freshGame.distance) / freshGame.forwardSpeed,
+      );
+    }
+    await tester.pump();
+    expect(find.text('پایان بازی'), findsOneWidget);
+    expect(find.byTooltip('توقف'), findsNothing);
+    final finalDistance = freshGame.distance;
+    await tester.pump(const Duration(seconds: 2));
+    expect(freshGame.distance, finalDistance);
+
+    await tester.tap(find.text('بازگشت به منوی اصلی'));
+    await tester.pumpAndSettle();
+    expect(title, findsOneWidget);
   });
 }
