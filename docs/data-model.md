@@ -44,6 +44,8 @@ Load the documents at app startup, validate values, unique identifiers, and asse
 
 `obstacleMinExtraGapSeconds` and `obstacleMaxExtraGapSeconds` bound the randomized time added after obstacle clearance, the reaction allowance, and the required lane travel. The initial bounds are 0.15 and 0.75 active seconds.
 
+`collectibleLeadSeconds` sets how far ahead the first item in a group is placed, measured in active gameplay seconds. `collectibleMinSpacing` and `collectibleMaxSpacing` bound the randomized gaps between items in a group in logical meters. Their initial values are 2 seconds and 0.8–2.2 meters.
+
 ## Temporary run state
 
 `RunState` is the authoritative temporary state for one run and contains:

@@ -11,14 +11,18 @@ import 'support/changed_bundle.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late GameplayTuning tuning;
+  late GameConfiguration configuration;
 
   setUpAll(() async {
-    tuning = (await loadConfiguration(rootBundle)).gameplay;
+    configuration = await loadConfiguration(rootBundle);
   });
 
   test('a large frame detects an obstacle between its endpoints', () {
-    final game = SharifRushGame(tuning, random: Random(3));
+    final game = SharifRushGame(
+      configuration,
+      random: Random(3),
+      collectibleRandom: Random(7),
+    );
     addTearDown(game.onDispose);
     final obstacle = game.trackSections.first.obstacles.first;
     final lane = obstacle.hitbox.center.dx;
@@ -33,7 +37,11 @@ void main() {
   });
 
   test('crossing the middle lane hits an obstacle during the swipe', () {
-    final game = SharifRushGame(tuning, random: Random(3));
+    final game = SharifRushGame(
+      configuration,
+      random: Random(3),
+      collectibleRandom: Random(7),
+    );
     addTearDown(game.onDispose);
     final section = game.trackSections.firstWhere(
       (section) =>
@@ -60,7 +68,11 @@ void main() {
   });
 
   test('damage is applied once and invulnerability only uses active time', () {
-    final game = SharifRushGame(tuning, random: Random(3));
+    final game = SharifRushGame(
+      configuration,
+      random: Random(3),
+      collectibleRandom: Random(7),
+    );
     addTearDown(game.onDispose);
     final first = game.trackSections.first.obstacles.first;
     steerTo(game, first.hitbox.center.dx.round());
@@ -96,7 +108,11 @@ void main() {
         ),
       ),
     );
-    final game = SharifRushGame(config.gameplay, random: Random(3));
+    final game = SharifRushGame(
+      config,
+      random: Random(3),
+      collectibleRandom: Random(7),
+    );
     addTearDown(game.onDispose);
     final obstacle = game.trackSections.first.obstacles.first;
     steerTo(game, obstacle.hitbox.center.dx.round());
@@ -112,8 +128,16 @@ void main() {
   });
 
   test('fatal impact freezes the exact time, distance and display', () {
-    final game = SharifRushGame(tuning, random: Random(3));
-    final replay = SharifRushGame(tuning, random: Random(3));
+    final game = SharifRushGame(
+      configuration,
+      random: Random(3),
+      collectibleRandom: Random(7),
+    );
+    final replay = SharifRushGame(
+      configuration,
+      random: Random(3),
+      collectibleRandom: Random(7),
+    );
     addTearDown(game.onDispose);
     addTearDown(replay.onDispose);
 
@@ -148,7 +172,7 @@ void main() {
   });
 
   test('rapid swipes replace the target and respect both lane limits', () {
-    final game = SharifRushGame(tuning);
+    final game = SharifRushGame(configuration);
     addTearDown(game.onDispose);
     expect(game.runnerLane, 0);
 
@@ -180,7 +204,11 @@ void main() {
   });
 
   test('seeded safe route remains reachable through the speed cap', () {
-    final game = SharifRushGame(tuning, random: Random(17));
+    final game = SharifRushGame(
+      configuration,
+      random: Random(17),
+      collectibleRandom: Random(7),
+    );
     addTearDown(game.onDispose);
     expect(game.display.value, (
       score: 0,
@@ -231,13 +259,16 @@ void main() {
     expect(game.trackSections, isNot(contains(first)));
     expect(game.forwardSpeed, 20);
     expect(game.distance, closeTo(1880, 1e-9));
-    expect(game.display.value.score, 1880);
+    expect(
+      game.display.value.score,
+      1880 + 2 * game.display.value.collectedCoins,
+    );
   });
 
   test(
     'lanes converge and scale with the viewport without moving the runner',
     () {
-      final game = SharifRushGame(tuning);
+      final game = SharifRushGame(configuration);
       addTearDown(game.onDispose);
       game.onGameResize(Vector2(320, 640));
       game.swipeRight();

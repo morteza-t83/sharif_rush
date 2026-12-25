@@ -36,7 +36,7 @@ class SharifRushApp extends StatelessWidget {
       routes: {
         if (appData != null)
           _playRoute: (context) =>
-              RunScreen(tuning: appData.configuration.gameplay),
+              RunScreen(configuration: appData.configuration),
       },
     );
   }

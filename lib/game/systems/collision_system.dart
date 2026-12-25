@@ -1,31 +1,32 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
-import '../components/obstacle.dart';
 import '../components/running_character.dart';
 import '../track/track_section.dart';
 import 'difficulty_system.dart';
 
-typedef ObstacleContact = ({Obstacle obstacle, double enter, double exit});
+typedef TrackContact<T> = ({T object, double enter, double exit});
 
 class CollisionSystem {
   const CollisionSystem(this._difficulty);
 
   final DifficultySystem _difficulty;
 
-  List<ObstacleContact> sweep({
+  List<TrackContact<T>> sweep<T>({
     required Runner runner,
-    required Iterable<Obstacle> obstacles,
+    required Iterable<T> objects,
+    required Rect Function(T) hitbox,
     required double start,
     required double end,
   }) {
-    final contacts = <ObstacleContact>[];
+    final contacts = <TrackContact<T>>[];
     final startDistance = _difficulty.distanceAt(start);
     final endDistance = _difficulty.distanceAt(end);
     final endLane = runner.laneAfter(end - start);
     final minLane = math.min(runner.lane, endLane);
     final maxLane = math.max(runner.lane, endLane);
-    for (final obstacle in obstacles) {
-      final box = obstacle.placement.hitbox;
+    for (final object in objects) {
+      final box = hitbox(object);
       final near = box.top - runnerHalfLength;
       final far = box.bottom + runnerHalfLength;
       final left = box.left - runnerHalfWidth;
@@ -58,7 +59,7 @@ class CollisionSystem {
         );
       }
       if (enter <= exit) {
-        contacts.add((obstacle: obstacle, enter: enter, exit: exit));
+        contacts.add((object: object, enter: enter, exit: exit));
       }
     }
     return contacts..sort((a, b) => a.enter.compareTo(b.enter));
