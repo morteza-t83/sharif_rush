@@ -57,7 +57,7 @@ When a collision removes the final life, finalize timers, distance, item collect
 
 Obstacle sections reserve a clear lane before placing hazards. The next section starts far enough ahead for the runner's rear to clear the previous section, then for reaction and lateral travel at the increasing forward speed, with room for the runner's front before the new section. The collision system converts longitudinal contact bounds to active run time using the same speed curve that advances the runner, then intersects them with lateral contact bounds. This also handles a lane change that ends partway through a frame.
 
-Collectible groups are scheduled in active run time. Before placing a group, the spawn system checks lanes against obstacle sections through the last item's depth. Pickups use the same swept hitbox calculation as obstacles. The coordinator credits and removes each pickup at contact, including during invulnerability, and stops applying contacts at the fatal impact.
+Collectible groups are scheduled in active run time. The spawn system checks each slot against neighboring obstacle rows, their safe lanes, and the previous pickup. It uses the speed curve and expanded hitbox contact times to determine whether there is time to steer between rows. Compact same-lane placements expose a track-marking anchor for rendering. Pickups use the same swept hitbox calculation as obstacles. The coordinator credits and removes each pickup at contact, including during invulnerability, and stops applying contacts at the fatal impact.
 
 ## UI state management
 

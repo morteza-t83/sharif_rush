@@ -13,6 +13,7 @@ typedef CollectiblePlacement = ({
   CollectibleDefinition? definition,
   PowerUpKind? powerUp,
   Rect hitbox,
+  double? trailFrom,
 });
 
 typedef TrackSection = ({

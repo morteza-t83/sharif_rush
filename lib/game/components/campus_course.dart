@@ -4,15 +4,18 @@ import 'package:flame/components.dart';
 
 import '../track/track_projection.dart';
 import 'campus_architecture.dart';
+import '../track/track_section.dart';
 
 class CampusCourse extends Component {
-  CampusCourse(this.projection);
+  CampusCourse(this.projection, this.sections, this.collectibles);
 
   static const _stripeSpacing = 4.0;
   static const _treeSpacing = 18.0;
   static const _landmarkSpacing = 24.0;
 
   final TrackProjection projection;
+  final Iterable<TrackSection> sections;
+  final Iterable<CollectiblePlacement> collectibles;
   final Paint _paint = Paint();
   final _architecture = CampusArchitecture();
   double distance = 0;
@@ -26,6 +29,7 @@ class CampusCourse extends Component {
     canvas.drawRect(
       sky,
       _paint
+        ..color = const Color(0xFFFFFFFF)
         ..shader = Gradient.linear(Offset.zero, Offset(0, horizon.dy), const [
           Color(0xFF75B9CC),
           Color(0xFFFFE6B7),
@@ -56,8 +60,6 @@ class CampusCourse extends Component {
     _surface(canvas, -1.56, 1.56, const Color(0xFFFFDFB1));
     _surface(canvas, -1.46, 1.46, const Color(0xFF465B68));
 
-    _drawLandmarks(canvas);
-
     // The dash widths, curbs and tree roots share the object's projection.
     for (
       var depth = 88 - distance % _stripeSpacing;
@@ -77,15 +79,8 @@ class CampusCourse extends Component {
       }
     }
 
-    for (
-      var depth = 90 - distance % _treeSpacing;
-      depth >= TrackProjection.nearDepth;
-      depth -= _treeSpacing
-    ) {
-      _drawTree(canvas, projection.project(-2.01, depth));
-      _drawTree(canvas, projection.project(2.12, depth + 4));
-      _drawLamp(canvas, projection.project(1.84, depth));
-    }
+    _drawRowMarkings(canvas);
+    _drawRoadside(canvas);
   }
 
   void _ridge(
@@ -134,11 +129,63 @@ class CampusCourse extends Component {
     );
   }
 
-  void _drawLandmarks(Canvas canvas) {
+  void _drawRowMarkings(Canvas canvas) {
+    for (final section in sections) {
+      if (section.obstacles.length < 2) continue;
+      final front = section.obstacles.first.hitbox.top - distance;
+      if (front < TrackProjection.nearDepth) continue;
+      final width = projection.project(0, front).scale;
+      // The physical row reads as one marking, with an open route highlighted.
+      canvas.drawLine(
+        projection.project(-1.44, front).position,
+        projection.project(1.44, front).position,
+        _paint
+          ..color = const Color(0xFF687777)
+          ..strokeWidth = width * .074,
+      );
+      for (final obstacle in section.obstacles) {
+        final lane = obstacle.hitbox.center.dx;
+        canvas.drawLine(
+          projection.project(lane - .42, front).position,
+          projection.project(lane + .42, front).position,
+          _paint
+            ..color = const Color(0xFFC9925C)
+            ..strokeWidth = width * .052,
+        );
+      }
+    }
+    for (final item in collectibles) {
+      final anchor = item.trailFrom;
+      if (anchor == null) continue;
+      final center = item.hitbox.center;
+      if (center.dy - distance < TrackProjection.nearDepth) continue;
+      final start = projection.project(center.dx, anchor - distance);
+      final end = projection.project(center.dx, center.dy - distance);
+      canvas.drawLine(
+        start.position,
+        end.position,
+        _paint
+          ..color = const Color(0xFFEAC393)
+          ..strokeWidth = end.scale * .073,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: end.position,
+          width: end.scale * .34,
+          height: end.scale * .077,
+        ),
+        _paint,
+      );
+    }
+  }
+
+  void _drawRoadside(Canvas canvas) {
+    final props =
+        <({double depth, double lane, CampusLandmark? building, bool lamp})>[];
     final landmarks = CampusLandmark.values;
     final cycleLength = landmarks.length * _landmarkSpacing;
-    for (var index = landmarks.length - 1; index >= 0; index--) {
-      final landmark = landmarks[index];
+    for (var index = 0; index < landmarks.length; index++) {
+      final building = landmarks[index];
       final depth =
           (20 +
                   index * _landmarkSpacing -
@@ -146,12 +193,41 @@ class CampusCourse extends Component {
                   TrackProjection.nearDepth) %
               cycleLength +
           TrackProjection.nearDepth;
-      final point = projection.project(landmark.side * 3.55, depth);
-      canvas.save();
-      canvas.translate(point.position.dx, point.position.dy);
-      canvas.scale(point.scale * 1.16);
-      _architecture.drawBuilding(canvas, landmark);
-      canvas.restore();
+      props.add((
+        depth: depth,
+        lane: building.side * 3.55,
+        building: building,
+        lamp: false,
+      ));
+    }
+    for (final (lane, offset, lamp) in [
+      (-2.01, 0.0, false),
+      (2.12, 4.0, false),
+      (1.84, 0.0, true),
+    ]) {
+      for (
+        var depth = 90 - (distance - offset) % _treeSpacing;
+        depth >= TrackProjection.nearDepth;
+        depth -= _treeSpacing
+      ) {
+        props.add((depth: depth, lane: lane, building: null, lamp: lamp));
+      }
+    }
+    // Draw by ground contact, so nearby props cover distant facades and vice versa.
+    props.sort((a, b) => b.depth.compareTo(a.depth));
+    for (final prop in props) {
+      final point = projection.project(prop.lane, prop.depth);
+      if (prop.building case final building?) {
+        canvas.save();
+        canvas.translate(point.position.dx, point.position.dy);
+        canvas.scale(point.scale * 1.16);
+        _architecture.drawBuilding(canvas, building);
+        canvas.restore();
+      } else if (prop.lamp) {
+        _drawLamp(canvas, point);
+      } else {
+        _drawTree(canvas, point);
+      }
     }
   }
 

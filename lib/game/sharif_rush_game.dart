@@ -74,13 +74,16 @@ class SharifRushGame extends FlameGame {
   final _sections = <TrackSection>[];
   final _obstacles = <Obstacle>[];
   final _collectibles = <Collectible>[];
-  final _obstacleLayer = Component();
-  final _collectibleLayer = Component();
-  int _obstaclePriority = 0;
-  int _collectiblePriority = 0;
+  final _trackObjects = Component();
+
+  int _trackPriority(double depth) => -(depth * 1000).round();
   double _collectionFlashUntil = 0;
   final _projection = TrackProjection();
-  late final _course = CampusCourse(_projection);
+  late final _course = CampusCourse(
+    _projection,
+    _sections,
+    _collectibles.map((item) => item.placement),
+  );
   late final Runner _runner;
   late final RunningCharacter _chaser;
   late final _display = ValueNotifier<RunDisplay>(_runDisplay);
@@ -187,13 +190,7 @@ class SharifRushGame extends FlameGame {
 
   @override
   Future<void> onLoad() async {
-    await addAll([
-      _course,
-      _obstacleLayer,
-      _collectibleLayer,
-      _runner,
-      _chaser,
-    ]);
+    await addAll([_course, _trackObjects, _runner, _chaser]);
   }
 
   @override
@@ -246,6 +243,11 @@ class SharifRushGame extends FlameGame {
       }
       item.attractionProgress = progress;
       item.targetLane = _runner.lane;
+      item.priority = _trackPriority(
+        _run.distance +
+            (item.placement.hitbox.center.dy - item.runnerDistance) *
+                (1 - progress),
+      );
       return false;
     });
     _runner.collectionFlash =
@@ -358,10 +360,10 @@ class SharifRushGame extends FlameGame {
       final item = Collectible(
         placement,
         _projection,
-        priority: _collectiblePriority--,
+        priority: _trackPriority(placement.hitbox.center.dy),
       );
       _collectibles.add(item);
-      _collectibleLayer.add(item);
+      _trackObjects.add(item);
     }
   }
 
@@ -372,15 +374,14 @@ class SharifRushGame extends FlameGame {
     while (_sections.isEmpty || _sections.last.end < horizon) {
       final section = _spawn.nextSection();
       _sections.add(section);
-      // New sections are farther away and render behind older sections.
       for (final placement in section.obstacles) {
         final obstacle = Obstacle(
           placement,
           _projection,
-          priority: _obstaclePriority--,
+          priority: _trackPriority(placement.hitbox.center.dy),
         );
         _obstacles.add(obstacle);
-        _obstacleLayer.add(obstacle);
+        _trackObjects.add(obstacle);
       }
     }
     return _sections;

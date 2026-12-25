@@ -171,7 +171,7 @@ Restart creates a fresh run, and the pause or game-over UI offers return to the 
 ### Fair obstacle spawning
 
 - Generate track sections incrementally, choosing a random safe lane before placing obstacles in each section.
-- Keep that lane clear throughout the section. Randomize obstacle count, type, and lateral and longitudinal positions within the remaining lanes, subject to valid placement.
+- Keep that lane clear throughout the section. Randomize obstacle count, type, and occupied lanes. Align obstacles in each section at the front of a single row whose position is randomized within the section.
 - Randomize section spacing above the minimum safe gap. The minimum usable gap accounts for obstacle clearance, forward speed, a 0.6-second reaction allowance, and the time needed to reach the next safe lane (up to 0.4 seconds initially).
 - Preserve a traversable route as forward speed increases. Construct each section to satisfy these constraints without backtracking or retrying invalid layouts.
 - Coin-bearing collectibles and power-ups must not overlap obstacles.
@@ -183,7 +183,8 @@ Restart creates a fresh run, and the pause or game-over UI offers return to the 
 - Randomize the number, type, lane, and longitudinal spacing of coin-bearing collectibles.
 - Collectibles may appear individually or in short random trails, without overlapping obstacles.
 - Generate collectible groups at random active-gameplay intervals between 1.5 and 3 seconds initially, with a random count between one and four items per group.
-- A group may contain individual items, a short trail, or scattered items across valid lanes.
+- A group may contain individual items, a short trail, or scattered items across valid lanes. Retain the same lane when consecutive pickup rows are too close for a lane change. Mark compact same-lane trails and pickups alongside an obstacle row with track markings.
+- Compute movement time from when the runner's rear clears one row to when its front enters the next. Distinct lane choices must leave enough active gameplay time for the required lateral travel. A pickup near an obstacle row uses the reserved safe lane when travel and the approach reaction allowance would otherwise be insufficient. Move a pickup forward to the next valid time when none of the lanes fits.
 - Initial type probabilities are Lecture Notes 40%, Book 25%, Coffee 15%, Mobile Phone 10%, Laptop 7%, and Special Student ID Card 3%.
 - Group timing, item count, and type probabilities may be tuned after gameplay testing.
 

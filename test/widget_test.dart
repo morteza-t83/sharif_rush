@@ -518,7 +518,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ذخیرهٔ نتیجه انجام نشد.'), findsNothing);
     expect(find.text('بهترین امتیاز: ${persianDigits(score)}'), findsOneWidget);
-    expect(find.text('موجودی سکه: ${persianDigits(coins)}'), findsOneWidget);
+    final balance = coins + game.display.value.missionRewardCoins;
+    expect(find.text('موجودی سکه: ${persianDigits(balance)}'), findsOneWidget);
     expect(store.load()!.leaderboard.single.score, score);
 
     final platformCalls = <String>[];
@@ -569,10 +570,10 @@ void _collectFirstItem(SharifRushGame game) {
 
 void _runIntoObstacles(SharifRushGame game) {
   // Steer into a visible obstacle after each invulnerability window.
-  final lives = game.display.value.remainingLives;
-  for (var hit = 0; hit < lives && !game.isGameOver; hit++) {
+  for (var attempt = 0; attempt < 12 && !game.isGameOver; attempt++) {
     _hitNextObstacle(game);
   }
+  expect(game.isGameOver, isTrue);
 }
 
 void _hitNextObstacle(SharifRushGame game) {

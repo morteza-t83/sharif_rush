@@ -14,8 +14,6 @@ class SpawnSystem {
   );
 
   static const _sectionLength = 4.0;
-  // Shorter than the runner's length, which is reserved between sections.
-  // Each pickup slot therefore intersects at most one section.
   static const _collectibleLength = .6;
   static const _collectibleWidth = .46;
   final DifficultySystem _difficulty;
@@ -31,7 +29,7 @@ class SpawnSystem {
   );
   double _previousEnd = -runnerHalfLength;
   int _previousSafeLane = 0;
-  double _previousCollectibleEnd = 0;
+  Rect? _previousPickup;
   double _nextPowerUpTime = 0;
   late double _nextCollectibleTime = _collectibleInterval();
 
@@ -62,6 +60,7 @@ class SpawnSystem {
     lanes.shuffle(_random);
     final count = 1 + _random.nextInt(lanes.length);
     final obstacles = <ObstaclePlacement>[];
+    double? rowFront;
     for (final lane in lanes.take(count)) {
       final kind =
           ObstacleKind.values[_random.nextInt(ObstacleKind.values.length)];
@@ -70,10 +69,13 @@ class SpawnSystem {
         ObstacleKind.recyclingBin => (.58, 1.0),
         ObstacleKind.deliveryCrate => (.68, 1.4),
       };
-      final front = start + _random.nextDouble() * (_sectionLength - length);
+      final offset = _random.nextDouble();
+      // A section presents one obstacle row, with room for its longest crate.
+      rowFront ??=
+          start + offset * (_sectionLength - (count == 1 ? length : 1.4));
       obstacles.add((
         kind: kind,
-        hitbox: Rect.fromLTWH(lane - width / 2, front, width, length),
+        hitbox: Rect.fromLTWH(lane - width / 2, rowFront, width, length),
       ));
     }
     _previousEnd = end;
@@ -95,58 +97,33 @@ class SpawnSystem {
         _collectibleRandom.nextInt(
           tuning.collectibleMaxCount - tuning.collectibleMinCount + 1,
         );
-    final start = max(
-      _difficulty.distanceAt(
-        nextCollectibleTime + tuning.collectibleLeadSeconds,
-      ),
-      _previousCollectibleEnd + tuning.collectibleMinSpacing,
-    );
     final groupTime = nextCollectibleTime;
     _nextCollectibleTime += _collectibleInterval();
-
-    final fronts = [start];
-    for (var index = 1; index < count; index++) {
-      fronts.add(
-        fronts.last +
-            _collectibleLength +
-            tuning.collectibleMinSpacing +
-            _collectibleRandom.nextDouble() *
-                (tuning.collectibleMaxSpacing - tuning.collectibleMinSpacing),
-      );
+    var front = _difficulty.distanceAt(
+      groupTime + tuning.collectibleLeadSeconds,
+    );
+    final group = <CollectiblePlacement>[];
+    for (var index = 0; index < count; index++) {
+      final previous = _previousPickup;
+      if (previous != null) {
+        final gap = index == 0
+            ? tuning.collectibleMinSpacing
+            : tuning.collectibleMinSpacing +
+                  _collectibleRandom.nextDouble() *
+                      (tuning.collectibleMaxSpacing -
+                          tuning.collectibleMinSpacing);
+        front = max(front, previous.bottom + gap);
+      }
+      final definition = _chooseCollectible();
+      final slot = _findPickupSlot(front, previous, extendTrackThrough);
+      _previousPickup = slot.hitbox;
+      group.add((
+        definition: definition,
+        powerUp: null,
+        hitbox: slot.hitbox,
+        trailFrom: slot.trailFrom,
+      ));
     }
-    _previousCollectibleEnd = fronts.last + _collectibleLength;
-    final obstacles = extendTrackThrough(_previousCollectibleEnd)
-        .expand((section) => section.obstacles)
-        .toList();
-    final slots = [
-      for (final front in fronts)
-        [
-          for (final lane in [-1, 0, 1])
-            if (!obstacles.any(
-              (obstacle) => obstacle.hitbox.overlaps(_pickupBox(lane, front)),
-            ))
-              lane,
-        ],
-    ];
-    // Keep a trail in one lane when all its slots fit there. Otherwise,
-    // pick among the clear lanes independently for each slot.
-    final trailLanes = slots.first
-        .where((lane) => slots.every((lanes) => lanes.contains(lane)))
-        .toList();
-    final trailLane = trailLanes.isNotEmpty && _collectibleRandom.nextBool()
-        ? _chooseLane(trailLanes)
-        : null;
-    final group = <CollectiblePlacement>[
-      for (var index = 0; index < count; index++)
-        (
-          definition: _chooseCollectible(),
-          powerUp: null,
-          hitbox: _pickupBox(
-            trailLane ?? _chooseLane(slots[index]),
-            fronts[index],
-          ),
-        ),
-    ];
     if (groupTime >= _nextPowerUpTime &&
         tuning.powerUpChance > 0 &&
         _collectibleRandom.nextDouble() < tuning.powerUpChance) {
@@ -158,21 +135,96 @@ class SpawnSystem {
         definition: null,
         powerUp: kind,
         hitbox: group[slot].hitbox,
+        trailFrom: group[slot].trailFrom,
       );
       _nextPowerUpTime = groupTime + tuning.powerUpCooldownSeconds;
     }
     return group;
   }
 
-  Rect _pickupBox(int lane, double front) => Rect.fromLTWH(
-    lane - _collectibleWidth / 2,
-    front,
-    _collectibleWidth,
-    _collectibleLength,
-  );
-
-  int _chooseLane(List<int> lanes) =>
-      lanes[_collectibleRandom.nextInt(lanes.length)];
+  ({Rect hitbox, double? trailFrom}) _findPickupSlot(
+    double front,
+    Rect? previous,
+    Iterable<TrackSection> Function(double) extendTrackThrough,
+  ) {
+    final tuning = _difficulty.tuning;
+    const tolerance = 1e-9;
+    var enter = _difficulty.timeAtDistance(max(0, front - runnerHalfLength));
+    while (true) {
+      final start = _difficulty.distanceAt(enter) + runnerHalfLength;
+      final exit = _difficulty.timeAtDistance(
+        start + _collectibleLength + runnerHalfLength,
+      );
+      final horizon =
+          _difficulty.distanceAt(
+            exit + tuning.reactionSeconds + 2 * tuning.laneChangeSeconds,
+          ) +
+          runnerHalfLength;
+      final sections = extendTrackThrough(horizon);
+      final choices = <({int lane, double? trailFrom})>[];
+      var nextEnter = double.infinity;
+      for (final lane in [-1, 0, 1]) {
+        var blockedUntil = enter;
+        double? trailFrom;
+        if (previous != null) {
+          final clear = _difficulty.timeAtDistance(
+            previous.bottom + runnerHalfLength,
+          );
+          final lanes = (lane - previous.center.dx.round()).abs();
+          if (lanes != 0) {
+            blockedUntil = max(
+              blockedUntil,
+              clear + lanes * tuning.laneChangeSeconds,
+            );
+          } else if (enter - clear < tuning.laneChangeSeconds) {
+            trailFrom = previous.center.dy;
+          }
+        }
+        for (final section in sections) {
+          final rowFront = section.obstacles.first.hitbox.top;
+          final rowBack = section.obstacles
+              .map((obstacle) => obstacle.hitbox.bottom)
+              .reduce(max);
+          final rowEnter = _difficulty.timeAtDistance(
+            rowFront - runnerHalfLength,
+          );
+          final rowExit = _difficulty.timeAtDistance(
+            rowBack + runnerHalfLength,
+          );
+          final lanes = (lane - section.safeLane).abs();
+          final change = lanes * tuning.laneChangeSeconds;
+          if (lanes == 0) {
+            if (enter - rowExit < tuning.laneChangeSeconds &&
+                rowEnter - exit < tuning.laneChangeSeconds) {
+              trailFrom ??= (rowFront + rowBack) / 2;
+            }
+          } else if (enter < rowExit + change - tolerance &&
+              exit > rowEnter - tuning.reactionSeconds - change + tolerance) {
+            blockedUntil = max(blockedUntil, rowExit + change);
+          }
+        }
+        if (blockedUntil <= enter + tolerance) {
+          choices.add((lane: lane, trailFrom: trailFrom));
+        } else {
+          nextEnter = min(nextEnter, blockedUntil);
+        }
+      }
+      if (choices.isNotEmpty) {
+        final choice = choices[_collectibleRandom.nextInt(choices.length)];
+        return (
+          hitbox: Rect.fromLTWH(
+            choice.lane - _collectibleWidth / 2,
+            start,
+            _collectibleWidth,
+            _collectibleLength,
+          ),
+          trailFrom: choice.trailFrom,
+        );
+      }
+      // Advance directly to a clearance boundary if all lanes are blocked.
+      enter = nextEnter;
+    }
+  }
 
   double _collectibleInterval() {
     final tuning = _difficulty.tuning;

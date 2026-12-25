@@ -39,7 +39,7 @@ void main() {
 
   test('book, distance and survival rewards use the fatal cutoff', () async {
     final game = await courseWithPickup(
-      front: 37.75,
+      front: 28.75,
       roll: .50,
       missions: const [
         MissionDefinition(
@@ -72,7 +72,7 @@ void main() {
 
   test('activation earns a mission reward without item coins', () async {
     final game = await courseWithPickup(
-      front: 39.57,
+      front: 38.75,
       powerUpChance: 1,
       missions: const [
         MissionDefinition(
@@ -96,19 +96,19 @@ void main() {
       ],
     );
     addTearDown(game.onDispose);
-    game.update(4.844 - game.elapsedTime);
+    game.update(4.71 - game.elapsedTime);
     game.swipeRight();
-    game.update(.1061);
+    game.update(.0901);
     expect(game.finishRun().missionRewardCoins, 25);
     expect(game.finishRun().collectedCoins, 0);
   });
 
   test('a tied shield pickup prevents damage', () async {
-    final game = await courseWithPickup(front: 39.57, powerUpChance: 1);
+    final game = await courseWithPickup(front: 38.75, powerUpChance: 1);
     addTearDown(game.onDispose);
-    game.update(4.844 - game.elapsedTime);
+    game.update(4.71 - game.elapsedTime);
     game.swipeRight();
-    game.update(.1061);
+    game.update(.0901);
     expect(game.display.value.remainingLives, 1);
     expect(game.invulnerabilityRemaining, closeTo(1.4999, 1e-8));
     expect(game.display.value.collectedCoins, 0);
@@ -207,9 +207,13 @@ void main() {
     expect(game.display.value.magnetRemaining, 0);
     game.update(1.4);
     expect(game.display.value.magnetRemaining, closeTo(7.95625, 1e-8));
+    game.swipeLeft();
+    game.swipeLeft();
     game.update(1.5);
     expect(game.display.value.magnetRemaining, closeTo(7.95625, 1e-8));
     expect(game.display.value.shieldActive, isTrue);
+    game.swipeRight();
+    game.swipeRight();
     game.update(.9);
     expect(game.display.value.shieldActive, isFalse);
     expect(game.display.value.remainingLives, 3);
@@ -230,7 +234,9 @@ void main() {
     );
     addTearDown(game.onDispose);
     game.swipeRight();
-    game.update(4.95 - game.elapsedTime);
+    game.update(4.81 - game.elapsedTime);
+    game.swipeLeft();
+    game.update(.14);
     expect(game.invulnerabilityRemaining, greaterThan(0));
     expect(game.display.value.shieldActive, isTrue);
     expect(game.display.value.remainingLives, 1);
@@ -256,9 +262,14 @@ void main() {
       );
       addTearDown(game.onDispose);
       game.swipeRight();
-      game.update(1.7);
+      game.update(1);
       expect(game.display.value.remainingLives, 2);
+      game.swipeLeft();
+      game.swipeLeft();
+      game.update(.7);
       expect(game.display.value.shieldActive, isTrue);
+      game.swipeRight();
+      game.swipeRight();
       game.update(.7);
       expect(game.invulnerabilityRemaining, greaterThan(0));
       expect(game.display.value.shieldActive, isTrue);
@@ -315,7 +326,6 @@ void main() {
       final seen = <CollectiblePlacement>{};
       final frequencies = <String, int>{};
       var sawTrail = false;
-      var sawScattered = false;
       var previousGroupTime = 0.0;
       const step = .05;
       while (game.elapsedTime < 900) {
@@ -344,11 +354,10 @@ void main() {
         lanes.addAll(groupLanes);
         if (group.length > 1) {
           sawTrail |= groupLanes.length == 1;
-          sawScattered |= groupLanes.length > 1;
         }
         for (var index = 1; index < group.length; index++) {
           final gap = group[index].hitbox.top - group[index - 1].hitbox.bottom;
-          expect(gap, inInclusiveRange(.8 - 1e-8, 2.2 + 1e-8));
+          expect(gap, greaterThanOrEqualTo(.8 - 1e-8));
           gaps.add(gap);
         }
       }
@@ -357,7 +366,6 @@ void main() {
       expect(lanes, {-1, 0, 1});
       expect(gaps.length, greaterThan(10));
       expect(sawTrail, isTrue);
-      expect(sawScattered, isTrue);
       expect(
         frequencies.keys,
         unorderedEquals(pickupCases.map((item) => item.id)),
@@ -371,23 +379,131 @@ void main() {
     },
   );
 
+  test(
+    'seeded rows can all be traversed from starting speed through the cap',
+    () async {
+      final config = await tune({'powerUpChance': 0});
+      SharifRushGame seeded() => SharifRushGame(
+        config,
+        random: Random(17),
+        collectibleRandom: Random(7),
+      );
+      final scout = SharifRushGame(
+        await tune({'powerUpChance': 0, 'initialLives': 1000}),
+        random: Random(17),
+        collectibleRandom: Random(7),
+      );
+      final replay = seeded();
+      addTearDown(scout.onDispose);
+      addTearDown(replay.onDispose);
+
+      final sections = <TrackSection>{};
+      final items = <CollectiblePlacement>{};
+      const horizon = 135.0;
+      while (scout.elapsedTime < horizon) {
+        scout.update(.05);
+        sections.addAll(scout.trackSections);
+        items.addAll(scout.collectibles);
+      }
+
+      final rows = <({int lane, double enter, double exit, bool obstacle})>[];
+      var compactTrails = 0;
+      var totalCoins = 0;
+      for (final section in sections) {
+        final front = section.obstacles.first.hitbox.top;
+        expect(
+          section.obstacles.map((item) => item.hitbox.top),
+          everyElement(front),
+        );
+        expect(
+          section.obstacles.map((item) => item.hitbox.center.dx.round()),
+          isNot(contains(section.safeLane)),
+        );
+        final back = section.obstacles
+            .map((item) => item.hitbox.bottom)
+            .reduce(max);
+        rows.add((
+          lane: section.safeLane,
+          enter: timeAtDistance(front - runnerHalfLength),
+          exit: timeAtDistance(back + runnerHalfLength),
+          obstacle: true,
+        ));
+      }
+      for (final item in items) {
+        final enter = timeAtDistance(item.hitbox.top - runnerHalfLength);
+        final exit = timeAtDistance(item.hitbox.bottom + runnerHalfLength);
+        if (exit > horizon) continue;
+        if (item.trailFrom != null) compactTrails++;
+        totalCoins += item.definition!.coinValue;
+        rows.add((
+          lane: item.hitbox.center.dx.round(),
+          enter: enter,
+          exit: exit,
+          obstacle: false,
+        ));
+      }
+      rows.removeWhere((row) => row.exit > horizon);
+      rows.sort((a, b) => a.enter.compareTo(b.enter));
+      expect(compactTrails, greaterThan(10));
+
+      var lane = 0;
+      var clear = 0.0;
+      final speedsWithChanges = <String>{};
+      final laneChanges = <int>{};
+      for (final row in rows) {
+        final delta = row.lane - lane;
+        if (delta != 0) {
+          final reaction = row.obstacle ? .6 : 0.0;
+          expect(
+            row.enter - clear + 1e-8,
+            greaterThanOrEqualTo(delta.abs() * .2 + reaction),
+          );
+          replay.update(reaction);
+          for (var swipe = 0; swipe < delta.abs(); swipe++) {
+            if (delta > 0) {
+              replay.swipeRight();
+            } else {
+              replay.swipeLeft();
+            }
+          }
+          laneChanges.add(delta.abs());
+          speedsWithChanges.add(
+            row.enter < 5
+                ? 'start'
+                : row.enter < 120
+                ? 'ramp'
+                : 'cap',
+          );
+        }
+        clear = max(clear, row.exit);
+        replay.update(max(0, clear - replay.elapsedTime));
+        expect(replay.runnerLane, closeTo(row.lane, 1e-8));
+        expect(replay.display.value.remainingLives, 3);
+        lane = row.lane;
+      }
+      expect(laneChanges, {1, 2});
+      expect(speedsWithChanges, {'start', 'ramp', 'cap'});
+      expect(replay.display.value.collectedCoins, totalCoins);
+    },
+  );
+
   for (final item in pickupCases) {
     test('collecting ${item.id} awards ${item.coins} coins', () async {
-      final game = await courseWithPickup(front: 37.75, roll: item.roll);
+      final game = await courseWithPickup(front: 28.75, roll: item.roll);
       addTearDown(game.onDispose);
       final placement = game.collectibles.single;
       expect(placement.definition!.id, item.id);
       expect(placement.definition!.spawnWeight, item.weight);
       game.swipeRight();
-      game.update(4.74 - game.elapsedTime);
+      game.update(3.59 - game.elapsedTime);
       expect(game.display.value.collectedCoins, item.coins);
-      expect(game.display.value.score, 37 + item.coins * 2);
+      expect(game.display.value.score, 28 + item.coins * 2);
       expect(game.display.value.remainingLives, 1);
     });
   }
 
   test('a large frame counts a pickup before the fatal impact', () async {
-    final game = await courseWithPickup(front: 37.75);
+    final game = await courseWithPickup(front: 28.75);
     addTearDown(game.onDispose);
     game.swipeRight();
     game.update(4.5 - game.elapsedTime);
@@ -400,18 +516,18 @@ void main() {
 
   test('a pickup tied with the fatal collision gets priority', () async {
     final game = await courseWithPickup(
-      front: 39.57,
+      front: 38.75,
       missions: coinMissionCatalog,
     );
     addTearDown(game.onDispose);
     final item = game.collectibles.single;
-    // Both expanded hitboxes cover depth 39.6. Enter them laterally at
-    // the same time while swiping from the clear middle lane.
-    game.update(4.844 - game.elapsedTime);
+    // The safe-lane pickup and adjacent crate overlap the runner's swept
+    // footprint when both rows enter at the same longitudinal time.
+    game.update(4.71 - game.elapsedTime);
     game.swipeRight();
     game.update(.5);
     expect(game.isGameOver, isTrue);
-    expect(game.elapsedTime, closeTo(4.95, 1e-9));
+    expect(game.elapsedTime, closeTo(4.8, 1e-9));
     expect(game.finishRun().missionRewardCoins, 50);
     expect(game.display.value.collectedCoins, 5);
     expect(game.collectibles, isNot(contains(item)));
@@ -441,10 +557,11 @@ void main() {
     final game = await courseWithPickup(front: 39.57, lives: 2);
     addTearDown(game.onDispose);
     game.swipeRight();
-    game.update(4.85 - game.elapsedTime);
+    game.update(4.81 - game.elapsedTime);
     expect(game.display.value.remainingLives, 1);
     expect(game.display.value.collectedCoins, 0);
-    game.update(.1);
+    game.swipeLeft();
+    game.update(.14);
     expect(game.invulnerabilityRemaining, greaterThan(0));
     expect(game.display.value.collectedCoins, 5);
     expect(game.display.value.remainingLives, 1);
@@ -503,14 +620,14 @@ Future<SharifRushGame> courseWithPickup({
     'initialLives': lives,
     'powerUpChance': powerUpChance,
     'shieldChance': 1,
-    'obstacleMinExtraGapSeconds': 4,
-    'obstacleMaxExtraGapSeconds': 4,
+    'obstacleMinExtraGapSeconds': 4.2,
+    'obstacleMaxExtraGapSeconds': 4.2,
     'collectibleMinInterval': interval,
     'collectibleMaxInterval': interval,
     'collectibleMaxCount': 1,
   });
-  // The obstacle draws place a cone between 38.75 and 39.55 meters in
-  // lane 1. The item draws choose its type and the rightmost clear lane.
+  // This course reserves the middle lane and places a crate at 38.75 m in
+  // the right lane. The fixture can present both kinds of object in one row.
   final game = SharifRushGame(
     missions == null
         ? config
@@ -521,7 +638,7 @@ Future<SharifRushGame> courseWithPickup({
             missions: missions,
           ),
     missionRandom: Random(0),
-    random: const FixedRandom(0),
+    random: _CenteredCrateRandom(),
     collectibleRandom: FixedRandom(roll, last: true),
   );
   game.update(interval);
@@ -544,6 +661,19 @@ class FixedRandom implements Random {
   int nextInt(int max) => last ? max - 1 : 0;
 }
 
+class _CenteredCrateRandom implements Random {
+  int _draw = 0;
+
+  @override
+  bool nextBool() => false;
+
+  @override
+  double nextDouble() => 0;
+
+  @override
+  int nextInt(int max) => max == 3 ? 1 + _draw++ % 2 : 0;
+}
+
 class AdjustableRandom implements Random {
   double roll = .2;
 
@@ -557,5 +687,6 @@ class AdjustableRandom implements Random {
   bool nextBool() => true;
 }
 
-double timeAtDistance(double distance) =>
-    distance / (4 + sqrt(16 + .05 * distance));
+double timeAtDistance(double distance) => distance >= 1680
+    ? 120 + (distance - 1680) / 20
+    : distance / (4 + sqrt(16 + .05 * distance));

@@ -75,17 +75,38 @@ void drawCharacter(
 
   canvas.save();
   canvas.translate(profile ? .048 : 0, -bob - .019 * effort);
-  for (final side in [-1, 1]) {
+  void arm(int side) {
     final swing = math.cos(stride) * side * effort;
     final shoulder = Offset(side * (profile ? .12 : .205), -.724);
-    final elbow = shoulder + Offset(profile ? swing * -.14 : side * .094, .145);
-    final hand =
-        elbow + Offset(profile ? .12 : -side * .035, -.08 + swing * .086);
-    limb(shoulder, elbow, .131, ink);
-    limb(shoulder, elbow, .092, uniform);
-    limb(elbow, hand, .074, uniform);
-    canvas.drawCircle(hand, .045, paint..color = skin);
+    final elbow =
+        shoulder +
+        Offset(
+          profile ? -.13 + swing * -.14 : side * (.087 + swing * .035),
+          .145 + swing * .041,
+        );
+    final angle = profile
+        ? -.87 - swing * .29
+        : -math.pi / 2 - side * (.28 + swing * .20);
+    final direction = Offset(math.cos(angle), math.sin(angle));
+    final wrist = elbow + direction * .111;
+    limb(shoulder, elbow, .135, ink);
+    limb(elbow, wrist, .105, ink);
+    limb(shoulder, elbow, .093, uniform);
+    limb(elbow, wrist, .069, uniform);
+    canvas.save();
+    canvas.translate(wrist.dx, wrist.dy);
+    canvas.rotate(angle);
+    // The cuff overlaps the hand's outline and keeps the silhouette connected.
+    rounded(const Rect.fromLTRB(-.033, -.048, .088, .048), .034, ink);
+    canvas.drawOval(
+      const Rect.fromLTRB(.006, -.035, .077, .035),
+      paint..color = skin,
+    );
+    canvas.restore();
   }
+
+  final nearArm = profile ? 1 : (math.cos(stride) >= 0 ? 1 : -1);
+  arm(-nearArm);
   final halfTorso = profile ? .17 : .25;
   rounded(Rect.fromLTRB(-halfTorso, -.79, halfTorso, -.39), .11, ink);
   rounded(
@@ -132,49 +153,104 @@ void drawCharacter(
     limb(Offset(back - .052, -.573), Offset(back + .052, -.573), .025, ink);
   }
 
+  arm(nearArm);
+
   final head = Offset(profile ? .074 : 0, -.908 - .025 * effort);
   canvas.drawCircle(head, .195, paint..color = ink);
-  canvas.drawCircle(head, .167, paint..color = skin);
-  if (guard) {
-    rounded(
-      Rect.fromCenter(
-        center: head.translate(.012, -.079),
-        width: .431,
-        height: .16,
-      ),
-      .058,
-      ink,
-    );
-    rounded(
-      Rect.fromCenter(
-        center: head.translate(0, -.104),
-        width: .324,
-        height: .093,
-      ),
-      .035,
-      uniform,
-    );
-    if (profile) {
-      limb(head.translate(.066, -.05), head.translate(.235, -.048), .035, ink);
-      canvas.drawCircle(head.translate(.113, -.017), .019, paint..color = ink);
-    } else {
+  if (guard && !profile) {
+    // At the rear only the ears and the nape show beneath the cap.
+    for (final side in [-1, 1]) {
       rounded(
         Rect.fromCenter(
-          center: head.translate(0, -.048),
-          width: .145,
-          height: .036,
+          center: head.translate(side * .173, .034),
+          width: .067,
+          height: .097,
         ),
-        .017,
-        gold,
+        .028,
+        skin,
       );
+    }
+    rounded(
+      Rect.fromCenter(
+        center: head.translate(0, .159),
+        width: .137,
+        height: .074,
+      ),
+      .026,
+      skin,
+    );
+  } else {
+    canvas.drawCircle(head, .167, paint..color = skin);
+  }
+  if (guard) {
+    if (profile) {
+      final brim = Path()
+        ..moveTo(head.dx - .12, head.dy - .066)
+        ..lineTo(head.dx + .24, head.dy - .068)
+        ..quadraticBezierTo(
+          head.dx + .25,
+          head.dy - .034,
+          head.dx + .19,
+          head.dy - .021,
+        )
+        ..lineTo(head.dx - .105, head.dy - .018)
+        ..close();
+      canvas.drawPath(brim, paint..color = ink);
+      canvas.drawCircle(head.translate(.111, .003), .019, paint..color = ink);
+    }
+    final crown = Path()
+      ..moveTo(head.dx - .211, head.dy - .051)
+      ..quadraticBezierTo(
+        head.dx - .218,
+        head.dy - .225,
+        head.dx,
+        head.dy - .224,
+      )
+      ..quadraticBezierTo(
+        head.dx + .218,
+        head.dy - .225,
+        head.dx + .211,
+        head.dy - .051,
+      )
+      ..quadraticBezierTo(
+        head.dx,
+        head.dy + .019,
+        head.dx - .211,
+        head.dy - .051,
+      )
+      ..close();
+    canvas.drawPath(crown, paint..color = ink);
+    final panel = Path()
+      ..moveTo(head.dx - .172, head.dy - .068)
+      ..quadraticBezierTo(
+        head.dx - .17,
+        head.dy - .194,
+        head.dx,
+        head.dy - .190,
+      )
+      ..quadraticBezierTo(
+        head.dx + .17,
+        head.dy - .194,
+        head.dx + .172,
+        head.dy - .068,
+      )
+      ..quadraticBezierTo(
+        head.dx,
+        head.dy - .017,
+        head.dx - .172,
+        head.dy - .068,
+      )
+      ..close();
+    canvas.drawPath(panel, paint..color = uniform);
+    if (!profile) {
       rounded(
         Rect.fromCenter(
-          center: head.translate(0, .051),
-          width: .25,
-          height: .125,
+          center: head.translate(0, -.037),
+          width: .097,
+          height: .032,
         ),
-        .046,
-        ink,
+        .011,
+        gold,
       );
     }
   } else {

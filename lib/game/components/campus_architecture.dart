@@ -51,6 +51,14 @@ class CampusArchitecture {
       const Rect.fromLTRB(-1.69, -.13, 1.69, .16),
       _paint..color = const Color(0x4A2C5254),
     );
+    final halfBase = switch (building) {
+      CampusLandmark.physics => 1.58,
+      CampusLandmark.computing => 1.48,
+      CampusLandmark.avicenna => 1.56,
+      CampusLandmark.lectureHalls => 1.73,
+    };
+    _block(canvas, -halfBase, -.23, halfBase, .015, _shadow);
+    _block(canvas, -halfBase - .06, -.066, halfBase + .06, -.018, _cream);
     switch (building) {
       case CampusLandmark.physics:
         _physics(canvas);
