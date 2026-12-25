@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../features/leaderboard/leaderboard_screen.dart';
 import '../features/menu/main_menu.dart';
+import '../features/shop/shop_screen.dart';
 import '../game/sharif_rush_game.dart';
 import '../models/game_configuration.dart';
 import 'bootstrap.dart';
@@ -15,6 +16,7 @@ class SharifRushApp extends StatelessWidget {
     this.createGame = SharifRushGame.new,
   });
 
+  static const _shopRoute = '/shop';
   static const _playRoute = '/play';
   static const _leaderboardRoute = '/leaderboard';
   final AppData? data;
@@ -40,11 +42,14 @@ class SharifRushApp extends StatelessWidget {
             )
           : MainMenu(
               profile: appData.profile,
+              onShop: (context) => Navigator.pushNamed(context, _shopRoute),
               onStart: (context) => Navigator.pushNamed(context, _playRoute),
               onLeaderboard: (context) =>
                   Navigator.pushNamed(context, _leaderboardRoute),
             ),
       routes: {
+        if (appData != null)
+          _shopRoute: (context) => ShopScreen(profile: appData.profile),
         if (appData != null)
           _leaderboardRoute: (context) =>
               LeaderboardScreen(profile: appData.profile),

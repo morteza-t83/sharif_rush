@@ -34,6 +34,21 @@ class SharifRushGame extends FlameGame {
          remainingLives: configuration.gameplay.initialLives,
          coinScoreMultiplier: configuration.gameplay.coinScoreMultiplier,
        ) {
+    _runner = Runner(
+      projection: _projection,
+      laneChangeSeconds: _tuning.laneChangeSeconds,
+      shirtColor: Color(
+        configuration.freeCharacter(CharacterRole.runner).shirtColor,
+      ),
+    );
+    _chaser = RunningCharacter(
+      projection: _projection,
+      shirtColor: Color(
+        configuration.freeCharacter(CharacterRole.chaser).shirtColor,
+      ),
+      depth: -5,
+      priority: 2,
+    );
     _missions = MissionSystem(
       _run,
       configuration.missions,
@@ -70,10 +85,8 @@ class SharifRushGame extends FlameGame {
   double _collectionFlashUntil = 0;
   final _projection = TrackProjection();
   late final _course = CampusCourse(_projection);
-  late final _runner = Runner(
-    projection: _projection,
-    laneChangeSeconds: _tuning.laneChangeSeconds,
-  );
+  late final Runner _runner;
+  late final RunningCharacter _chaser;
   late final _display = ValueNotifier<RunDisplay>(_runDisplay);
   final _phase = ValueNotifier(RunPhase.playing);
   RunResult? _finalResult;
@@ -102,6 +115,18 @@ class SharifRushGame extends FlameGame {
       List.unmodifiable(_collectibles.map((item) => item.placement));
   TrackPoint projectTrackPoint(double lane, double depth) =>
       _projection.project(lane, depth);
+
+  void setCharacterAppearances(
+    CharacterDefinition runner,
+    CharacterDefinition chaser,
+  ) {
+    assert(
+      runner.role == CharacterRole.runner &&
+          chaser.role == CharacterRole.chaser,
+    );
+    _runner.shirtColor = Color(runner.shirtColor);
+    _chaser.shirtColor = Color(chaser.shirtColor);
+  }
 
   void swipeLeft() {
     if (!paused) _runner.steer(-1);
@@ -167,12 +192,7 @@ class SharifRushGame extends FlameGame {
       _obstacleLayer,
       _collectibleLayer,
       _runner,
-      RunningCharacter(
-        projection: _projection,
-        shirtColor: const Color(0xFFC77533),
-        depth: -5,
-        priority: 2,
-      ),
+      _chaser,
     ]);
   }
 

@@ -8,6 +8,7 @@ import '../game/overlays/game_over_overlay.dart';
 import '../game/overlays/pause_overlay.dart';
 import '../game/overlays/run_hud.dart';
 import '../game/sharif_rush_game.dart';
+import '../models/game_configuration.dart';
 import '../state/profile_state.dart';
 import 'settlement_save_notice.dart';
 
@@ -39,8 +40,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _game.lifecycleStateChange(state);
   }
 
-  SharifRushGame _newGame() =>
-      widget.createGame()..phase.addListener(_handlePhaseChange);
+  SharifRushGame _newGame() => widget.createGame()
+    ..setCharacterAppearances(
+      widget.profile.selectedCharacter(CharacterRole.runner),
+      widget.profile.selectedCharacter(CharacterRole.chaser),
+    )
+    ..phase.addListener(_handlePhaseChange);
 
   void _handlePhaseChange() {
     _swipeStartX = null;

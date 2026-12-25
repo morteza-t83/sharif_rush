@@ -9,11 +9,13 @@ class MainMenu extends StatelessWidget {
     super.key,
     required this.profile,
     required this.onStart,
+    required this.onShop,
     required this.onLeaderboard,
   });
 
   final ProfileState profile;
   final void Function(BuildContext) onStart;
+  final void Function(BuildContext) onShop;
   final void Function(BuildContext) onLeaderboard;
 
   @override
@@ -65,6 +67,10 @@ class MainMenu extends StatelessWidget {
                   OutlinedButton(
                     onPressed: () => onLeaderboard(context),
                     child: const Text('جدول رکوردها'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => onShop(context),
+                    child: const Text('فروشگاه'),
                   ),
                 ],
               ),

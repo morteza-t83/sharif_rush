@@ -135,7 +135,16 @@ CharacterDefinition _character(Map<String, dynamic> json) =>
       name: _text(json, 'name'),
       price: _integer(json, 'price', minimum: 0),
       sprite: _text(json, 'sprite'),
+      shirtColor: _shirtColor(json),
     );
+
+int _shirtColor(Map<String, dynamic> json) {
+  final value = _text(json, 'shirtColor');
+  if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(value)) {
+    throw const FormatException('Expected a six-digit RGB shirtColor');
+  }
+  return 0xFF000000 | int.parse(value, radix: 16);
+}
 
 CollectibleDefinition _collectible(Map<String, dynamic> json) =>
     CollectibleDefinition(
