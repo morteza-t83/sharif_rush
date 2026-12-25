@@ -48,7 +48,7 @@ void main() {
     game.update((item.hitbox.top - game.distance) / game.forwardSpeed);
     await tester.pump();
 
-    final coins = item.definition.coinValue;
+    final coins = item.definition!.coinValue;
     expect(find.text('سکه: ${persianDigits(coins)}'), findsOneWidget);
     expect(
       find.text('امتیاز: ${persianDigits(game.distance.floor() + 2 * coins)}'),
@@ -320,6 +320,9 @@ void main() {
       score: 0,
       remainingLives: 3,
       collectedCoins: 0,
+      shieldActive: false,
+      magnetRemaining: 0.0,
+      pickupFeedback: null,
     ));
     expect(data.profile.profile.leaderboard.single.score, abandoned.score);
     expect(data.profile.profile.coinBalance, abandoned.collectedCoins);

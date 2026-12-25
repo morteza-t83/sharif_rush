@@ -246,6 +246,9 @@ void main() {
       score: 0,
       remainingLives: 3,
       collectedCoins: 0,
+      shieldActive: false,
+      magnetRemaining: 0.0,
+      pickupFeedback: null,
     ));
     expect(game.forwardSpeed, 8);
 

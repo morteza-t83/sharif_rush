@@ -11,7 +11,7 @@ class Obstacle extends Component {
   final ObstaclePlacement placement;
   final TrackProjection _projection;
   double runnerDistance = 0;
-  bool hasDamagedRunner = false;
+  bool hasResolvedImpact = false;
 
   @override
   void render(Canvas canvas) {

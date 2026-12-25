@@ -25,6 +25,18 @@ class RunHud extends StatelessWidget {
             Text('امتیاز: ${persianDigits(run.score)}'),
             Text('جان: ${persianDigits(run.remainingLives)}'),
             Text('سکه: ${persianDigits(run.collectedCoins)}'),
+            if (run.shieldActive) const Text('سپر فعال'),
+            if (run.magnetRemaining > 0)
+              Text(
+                'آهنربا: ${persianDigits(run.magnetRemaining.ceil())} ثانیه',
+              ),
+            if (run.pickupFeedback case final feedback?)
+              Text(switch (feedback) {
+                PickupFeedback.shieldActivated => 'سپر دریافت شد',
+                PickupFeedback.shieldConsumed => 'سپر برخورد را دفع کرد',
+                PickupFeedback.magnetActivated => 'آهنربا فعال شد',
+                PickupFeedback.coins => 'سکه دریافت شد',
+              }),
             child!,
           ],
         ),
