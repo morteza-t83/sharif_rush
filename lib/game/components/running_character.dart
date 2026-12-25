@@ -23,21 +23,19 @@ class RunningCharacter extends Component {
 
   @override
   void update(double dt) {
-    _stride = (_stride + dt * 13) % (2 * math.pi);
+    final cadence = appearance.role == CharacterRole.chaser ? 14.0 : 13.0;
+    _stride = (_stride + dt * cadence) % (2 * math.pi);
   }
 
   @override
   void render(Canvas canvas) {
     final point = projection.project(lane, depth);
-    final step =
-        math.sin(_stride) *
-        (appearance.role == CharacterRole.runner ? .125 : .085);
     canvas.save();
     canvas.translate(point.position.dx, point.position.dy);
     canvas.scale(
       point.scale * (appearance.role == CharacterRole.chaser ? .82 : 1),
     );
-    drawCharacter(canvas, appearance, step: step);
+    drawCharacter(canvas, appearance, stride: _stride);
     canvas.restore();
   }
 }

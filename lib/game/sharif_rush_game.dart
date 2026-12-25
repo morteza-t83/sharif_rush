@@ -98,6 +98,7 @@ class SharifRushGame extends FlameGame {
     pickupFeedback: _run.elapsedTime < _feedbackUntil ? _pickupFeedback : null,
   );
 
+  int get initialLives => _tuning.initialLives;
   ValueListenable<RunDisplay> get display => _display;
   ValueListenable<RunPhase> get phase => _phase;
   CharacterDefinition get runnerAppearance => _runner.appearance;

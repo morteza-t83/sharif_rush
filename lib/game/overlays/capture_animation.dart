@@ -50,14 +50,20 @@ class _CapturePainter extends CustomPainter {
       ),
       Paint()..color = const Color(0xFFFFE6B7),
     );
-    for (final (appearance, offset, step) in [
-      (chaser, -.85 + progress * .65, .15 * (1 - progress)),
-      (runner, .32 + progress * .12, -.11 * (1 - progress)),
+    for (final (appearance, offset, phase) in [
+      (chaser, -.85 + progress * .75, progress * 9),
+      (runner, .32 + progress * .11, 2.2 + progress * 6),
     ]) {
       canvas.save();
       canvas.translate(center.dx + offset * unit, ground);
       canvas.scale(unit);
-      drawCharacter(canvas, appearance, step: step);
+      drawCharacter(
+        canvas,
+        appearance,
+        view: CharacterView.profile,
+        stride: phase,
+        effort: 1 - progress,
+      );
       canvas.restore();
     }
   }

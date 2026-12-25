@@ -15,6 +15,7 @@ import 'package:sharif_rush/game/overlays/game_over_overlay.dart';
 import 'package:sharif_rush/game/overlays/run_hud.dart';
 import 'package:sharif_rush/game/sharif_rush_game.dart';
 import 'package:sharif_rush/models/game_configuration.dart';
+import 'package:sharif_rush/models/run_state.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
 import 'package:sharif_rush/state/profile_state.dart';
 
@@ -36,7 +37,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: RunHud(display: game.display, onPause: game.pauseRun),
+          body: RunHud(
+            display: game.display,
+            initialLives: game.initialLives,
+            onPause: game.pauseRun,
+          ),
         ),
       ),
     );
@@ -56,6 +61,66 @@ void main() {
       find.text('امتیاز: ${persianDigits(game.distance.floor() + 2 * coins)}'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('narrow RTL HUD keeps large scores and power-ups readable', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(300, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final config = (await tester.runAsync(
+      () => loadConfiguration(rootBundle),
+    ))!;
+    final display = ValueNotifier<RunDisplay>((
+      score: 12345678,
+      remainingLives: 1,
+      collectedCoins: 98765,
+      shieldActive: true,
+      magnetRemaining: 3.2,
+      pickupFeedback: PickupFeedback.magnetActivated,
+      missionProgress: [
+        for (final mission in config.missions.take(3))
+          (mission: mission, progress: mission.target - 1),
+      ],
+      missionRewardCoins: 0,
+    ));
+    addTearDown(display.dispose);
+    var paused = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.45)),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: RunHud(
+                display: display,
+                initialLives: 3,
+                onPause: () => paused = true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    for (final label in [
+      'امتیاز: ۱۲۳۴۵۶۷۸',
+      'جان: ۱',
+      'سکه: ۹۸۷۶۵',
+      'سپر فعال',
+      'آهنربا: ۴ ثانیه',
+    ]) {
+      expect(find.text(label).hitTestable(), findsOneWidget);
+    }
+    expect(find.textContaining(' از '), findsNWidgets(3));
+    expect(find.byIcon(Icons.favorite), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_border), findsNWidgets(2));
+    await tester.tap(find.byTooltip('توقف'));
+    expect(paused, isTrue);
   });
 
   testWidgets('starts and steers a fresh run from the Persian RTL menu', (

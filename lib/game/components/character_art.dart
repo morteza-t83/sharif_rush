@@ -1,12 +1,17 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import '../../models/game_configuration.dart';
 
-/// Original fictional campus characters, in track-scale coordinates.
+enum CharacterView { rear, profile }
+
+/// Draws the same fictional character from the chase camera or in profile.
 void drawCharacter(
   Canvas canvas,
   CharacterDefinition character, {
-  double step = 0,
+  CharacterView view = CharacterView.rear,
+  double stride = 0,
+  double effort = 1,
 }) {
   const ink = Color(0xFF203141);
   const skin = Color(0xFFE7AE80);
@@ -17,6 +22,7 @@ void drawCharacter(
     'runner-campus' || 'chaser-campus' => true,
     _ => false,
   };
+  final profile = view == CharacterView.profile;
   final paint = Paint();
 
   void rounded(Rect rect, double radius, Color color) => canvas.drawRRect(
@@ -39,61 +45,160 @@ void drawCharacter(
     const Rect.fromLTRB(-.36, -.08, .36, .08),
     paint..color = const Color(0x59203141),
   );
+
+  final bob = math.sin(stride).abs() * .047 * effort;
   for (final side in [-1, 1]) {
-    final lift = side * step;
-    final shoe = Offset(side * .15, -.10 + lift);
-    limb(Offset(side * .12, -.46), shoe, .145, ink);
+    final phase = stride + (side == -1 ? math.pi : 0);
+    // The stance foot travels toward the camera. The other foot lifts and
+    // returns toward the horizon before the weight shifts again.
+    final reach = math.cos(phase) * effort;
+    final lift = math.max(0, math.sin(phase)) * effort;
+    final hip = Offset(profile ? side * .058 : side * .123, -.45 - bob);
+    final knee =
+        hip + Offset(profile ? reach * .14 : side * .042, .18 - lift * .07);
+    final ankle = Offset(
+      profile ? reach * .30 + side * .065 : side * (.14 + lift * .022),
+      -.075 - (profile ? 0 : reach * .064) - lift * .19,
+    );
+    limb(hip, knee, .145, ink);
+    limb(knee, ankle, .11, ink);
     rounded(
-      Rect.fromCenter(center: shoe, width: .22, height: .11),
-      .06,
+      Rect.fromCenter(
+        center: ankle.translate(profile ? .048 : 0, 0),
+        width: profile ? .24 : .185,
+        height: .096,
+      ),
+      .045,
       campus ? gold : const Color(0xFFE9F4EF),
     );
   }
 
   canvas.save();
-  canvas.translate(0, -step.abs() * .24);
+  canvas.translate(profile ? .048 : 0, -bob - .019 * effort);
   for (final side in [-1, 1]) {
-    final shoulder = Offset(side * .21, -.72);
-    final hand = Offset(side * (.30 - side * step * .42), -.49 - side * step);
-    limb(shoulder, hand, .13, ink);
-    limb(shoulder, Offset.lerp(shoulder, hand, .72)!, .09, uniform);
-    canvas.drawCircle(hand, .057, paint..color = skin);
+    final swing = math.cos(stride) * side * effort;
+    final shoulder = Offset(side * (profile ? .12 : .205), -.724);
+    final elbow = shoulder + Offset(profile ? swing * -.14 : side * .094, .145);
+    final hand =
+        elbow + Offset(profile ? .12 : -side * .035, -.08 + swing * .086);
+    limb(shoulder, elbow, .131, ink);
+    limb(shoulder, elbow, .092, uniform);
+    limb(elbow, hand, .074, uniform);
+    canvas.drawCircle(hand, .045, paint..color = skin);
   }
-  rounded(const Rect.fromLTRB(-.25, -.79, .25, -.39), .12, ink);
-  rounded(const Rect.fromLTRB(-.22, -.77, .22, -.42), .10, uniform);
+  final halfTorso = profile ? .17 : .25;
+  rounded(Rect.fromLTRB(-halfTorso, -.79, halfTorso, -.39), .11, ink);
+  rounded(
+    Rect.fromLTRB(-halfTorso + .027, -.766, halfTorso - .027, -.425),
+    .08,
+    uniform,
+  );
 
   if (guard) {
-    rounded(const Rect.fromLTRB(-.22, -.51, .22, -.46), .018, ink);
-    rounded(const Rect.fromLTRB(.063, -.72, .15, -.63), .022, gold);
-  } else {
-    rounded(const Rect.fromLTRB(-.19, -.74, .19, -.45), .09, ink);
     rounded(
-      const Rect.fromLTRB(-.15, -.71, .15, -.48),
+      Rect.fromLTRB(-halfTorso + .02, -.51, halfTorso - .02, -.45),
+      .018,
+      ink,
+    );
+    rounded(
+      Rect.fromCenter(
+        center: Offset(profile ? .043 : 0, -.677),
+        width: profile ? .14 : .235,
+        height: .074,
+      ),
+      .025,
+      gold,
+    );
+  } else {
+    final back = profile ? -.133 : 0.0;
+    rounded(
+      Rect.fromCenter(
+        center: Offset(back, -.59),
+        width: profile ? .21 : .38,
+        height: .30,
+      ),
+      .088,
+      ink,
+    );
+    rounded(
+      Rect.fromCenter(
+        center: Offset(back, -.59),
+        width: profile ? .15 : .30,
+        height: .235,
+      ),
       .06,
       campus ? gold : const Color(0xFF97DBC4),
     );
-    limb(const Offset(-.10, -.58), const Offset(.10, -.58), .025, ink);
+    limb(Offset(back - .052, -.573), Offset(back + .052, -.573), .025, ink);
   }
 
-  canvas.drawCircle(const Offset(0, -.91), .203, paint..color = ink);
-  canvas.drawCircle(const Offset(0, -.90), .174, paint..color = skin);
+  final head = Offset(profile ? .074 : 0, -.908 - .025 * effort);
+  canvas.drawCircle(head, .195, paint..color = ink);
+  canvas.drawCircle(head, .167, paint..color = skin);
   if (guard) {
-    rounded(const Rect.fromLTRB(-.23, -1.12, .23, -.96), .06, ink);
-    rounded(const Rect.fromLTRB(-.17, -1.10, .17, -1.01), .036, uniform);
-    canvas.drawCircle(const Offset(0, -1.055), .028, paint..color = gold);
-    for (final x in [-.068, .068]) {
-      canvas.drawCircle(Offset(x, -.908), .022, paint..color = ink);
-    }
-    limb(const Offset(-.043, -.837), const Offset(.043, -.837), .022, ink);
-  } else {
-    rounded(const Rect.fromLTRB(-.18, -1.10, .18, -.82), .085, ink);
-    if (campus) {
-      rounded(const Rect.fromLTRB(-.19, -.98, .19, -.93), .022, gold);
+    rounded(
+      Rect.fromCenter(
+        center: head.translate(.012, -.079),
+        width: .431,
+        height: .16,
+      ),
+      .058,
+      ink,
+    );
+    rounded(
+      Rect.fromCenter(
+        center: head.translate(0, -.104),
+        width: .324,
+        height: .093,
+      ),
+      .035,
+      uniform,
+    );
+    if (profile) {
+      limb(head.translate(.066, -.05), head.translate(.235, -.048), .035, ink);
+      canvas.drawCircle(head.translate(.113, -.017), .019, paint..color = ink);
     } else {
       rounded(
-        const Rect.fromLTRB(-.09, -1.052, .08, -1.01),
-        .02,
-        const Color(0xFF6D4A3B),
+        Rect.fromCenter(
+          center: head.translate(0, -.048),
+          width: .145,
+          height: .036,
+        ),
+        .017,
+        gold,
+      );
+      rounded(
+        Rect.fromCenter(
+          center: head.translate(0, .051),
+          width: .25,
+          height: .125,
+        ),
+        .046,
+        ink,
+      );
+    }
+  } else {
+    rounded(
+      Rect.fromCenter(
+        center: head.translate(profile ? -.045 : 0, -.026),
+        width: profile ? .252 : .354,
+        height: .268,
+      ),
+      .081,
+      ink,
+    );
+    if (profile) {
+      canvas.drawCircle(head.translate(.112, -.012), .019, paint..color = ink);
+    }
+    if (campus) {
+      rounded(
+        Rect.fromCenter(
+          center: head.translate(0, -.063),
+          width: .34,
+          height: .040,
+        ),
+        .018,
+        gold,
       );
     }
   }

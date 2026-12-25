@@ -164,7 +164,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               },
               child: Align(
                 alignment: Alignment.topCenter,
-                child: RunHud(display: _game.display, onPause: _game.pauseRun),
+                child: RunHud(
+                  display: _game.display,
+                  initialLives: _game.initialLives,
+                  onPause: _game.pauseRun,
+                ),
               ),
             ),
           ],

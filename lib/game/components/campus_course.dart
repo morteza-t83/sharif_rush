@@ -3,15 +3,18 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 
 import '../track/track_projection.dart';
+import 'campus_architecture.dart';
 
 class CampusCourse extends Component {
   CampusCourse(this.projection);
 
   static const _stripeSpacing = 4.0;
   static const _treeSpacing = 18.0;
+  static const _landmarkSpacing = 24.0;
 
   final TrackProjection projection;
   final Paint _paint = Paint();
+  final _architecture = CampusArchitecture();
   double distance = 0;
 
   @override
@@ -44,10 +47,16 @@ class CampusCourse extends Component {
       _paint..color = const Color(0xFF75A485),
     );
 
-    _drawCampus(canvas, horizon, unit);
+    canvas.save();
+    canvas.translate(horizon.dx, horizon.dy);
+    canvas.scale(unit * .66);
+    _architecture.drawGate(canvas);
+    canvas.restore();
     _surface(canvas, -1.78, 1.78, const Color(0xFFDEAD83));
     _surface(canvas, -1.56, 1.56, const Color(0xFFFFDFB1));
     _surface(canvas, -1.46, 1.46, const Color(0xFF465B68));
+
+    _drawLandmarks(canvas);
 
     // The dash widths, curbs and tree roots share the object's projection.
     for (
@@ -125,76 +134,26 @@ class CampusCourse extends Component {
     );
   }
 
-  void _drawCampus(Canvas canvas, Offset horizon, double unit) {
-    canvas.save();
-    canvas.translate(horizon.dx, horizon.dy);
-    canvas.scale(unit);
-
-    void block(Rect rect, Color color) =>
-        canvas.drawRect(rect, _paint..color = color);
-
-    // Terracotta faculty wings frame the central campus entrance.
-    block(const Rect.fromLTRB(-3.1, -1.27, 3.1, .02), const Color(0xFF985D51));
-    block(
-      const Rect.fromLTRB(-3.08, -1.28, 3.08, -.12),
-      const Color(0xFFD58D70),
-    );
-    block(
-      const Rect.fromLTRB(-3.17, -1.32, 3.17, -1.20),
-      const Color(0xFFF9C49C),
-    );
-    for (var bay = -6; bay <= 6; bay++) {
-      final x = bay * .45;
-      for (final y in [-.90, -.45]) {
-        block(
-          Rect.fromCenter(center: Offset(x, y), width: .25, height: .25),
-          const Color(0xFF3D6776),
-        );
-        block(
-          Rect.fromCenter(center: Offset(x, y - .09), width: .25, height: .04),
-          const Color(0xFF8FBDCA),
-        );
-      }
+  void _drawLandmarks(Canvas canvas) {
+    final landmarks = CampusLandmark.values;
+    final cycleLength = landmarks.length * _landmarkSpacing;
+    for (var index = landmarks.length - 1; index >= 0; index--) {
+      final landmark = landmarks[index];
+      final depth =
+          (20 +
+                  index * _landmarkSpacing -
+                  distance -
+                  TrackProjection.nearDepth) %
+              cycleLength +
+          TrackProjection.nearDepth;
+      final point = projection.project(landmark.side * 3.55, depth);
+      canvas.save();
+      canvas.translate(point.position.dx, point.position.dy);
+      canvas.scale(point.scale * 1.16);
+      _architecture.drawBuilding(canvas, landmark);
+      canvas.restore();
     }
-
-    block(const Rect.fromLTRB(-.89, -1.43, .89, .04), const Color(0xFFF6CD9D));
-    canvas.drawPath(
-      Path()
-        ..moveTo(-.63, .04)
-        ..lineTo(-.63, -.65)
-        ..quadraticBezierTo(-.63, -1.04, 0, -1.04)
-        ..quadraticBezierTo(.63, -1.04, .63, -.65)
-        ..lineTo(.63, .04)
-        ..close(),
-      _paint..color = const Color(0xFF385563),
-    );
-    block(
-      const Rect.fromLTRB(-.83, -1.43, .83, -1.09),
-      const Color(0xFF206765),
-    );
-    canvas.translate(-.83, -1.42);
-    canvas.scale(.01);
-    canvas.drawParagraph(_campusSign, Offset.zero);
-    canvas.restore();
   }
-
-  late final Paragraph _campusSign =
-      (ParagraphBuilder(
-              ParagraphStyle(
-                textAlign: TextAlign.center,
-                textDirection: TextDirection.rtl,
-              ),
-            )
-            ..pushStyle(
-              TextStyle(
-                color: const Color(0xFFFFF1D4),
-                fontFamily: 'Vazirmatn',
-                fontSize: 19,
-              ),
-            )
-            ..addText('دانشگاه صنعتی شریف'))
-          .build()
-        ..layout(const ParagraphConstraints(width: 166));
 
   void _drawTree(Canvas canvas, TrackPoint point) {
     canvas.save();
