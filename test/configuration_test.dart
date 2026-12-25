@@ -38,6 +38,10 @@ void main() {
         '"obstacleMaxExtraGapSeconds": 0.75',
         '"obstacleMaxExtraGapSeconds": 0.1',
       ),
+      source.replaceFirst(
+        '"collectibleMaxSpacing": 2.2',
+        '"collectibleMaxSpacing": 0.1',
+      ),
     ]) {
       await expectLater(
         loadConfiguration(ChangedBundle(path, replacement)),

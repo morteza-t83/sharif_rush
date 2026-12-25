@@ -61,6 +61,9 @@ class GameplayTuning {
     required this.collectibleMaxInterval,
     required this.collectibleMinCount,
     required this.collectibleMaxCount,
+    required this.collectibleLeadSeconds,
+    required this.collectibleMinSpacing,
+    required this.collectibleMaxSpacing,
     required this.initialLives,
     required this.invulnerabilitySeconds,
     required this.magnetSeconds,
@@ -82,6 +85,9 @@ class GameplayTuning {
   final double collectibleMaxInterval;
   final int collectibleMinCount;
   final int collectibleMaxCount;
+  final double collectibleLeadSeconds;
+  final double collectibleMinSpacing;
+  final double collectibleMaxSpacing;
   final int initialLives;
   final double invulnerabilitySeconds;
   final double magnetSeconds;

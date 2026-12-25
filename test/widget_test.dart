@@ -1,12 +1,59 @@
+import 'dart:math';
+
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sharif_rush/app/app.dart';
 import 'package:sharif_rush/app/bootstrap.dart';
+import 'package:sharif_rush/app/persian_digits.dart';
+import 'package:sharif_rush/game/overlays/run_hud.dart';
 import 'package:sharif_rush/game/sharif_rush_game.dart';
+import 'package:sharif_rush/services/configuration_loader.dart';
 
 void main() {
+  testWidgets('the HUD shows run coins and score after a pickup', (
+    tester,
+  ) async {
+    final config = (await tester.runAsync(
+      () => loadConfiguration(rootBundle),
+    ))!;
+    final game = SharifRushGame(
+      config,
+      random: Random(3),
+      collectibleRandom: Random(7),
+    );
+    addTearDown(game.onDispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RunHud(
+            display: game.display,
+            isPaused: false,
+            onTogglePause: game.togglePause,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('سکه: ۰'), findsOneWidget);
+
+    game.update(3);
+    final item = game.collectibles.first;
+    final lane = item.hitbox.center.dx.round();
+    if (lane < 0) game.swipeLeft();
+    if (lane > 0) game.swipeRight();
+    game.update((item.hitbox.top - game.distance) / game.forwardSpeed);
+    await tester.pump();
+
+    final coins = item.definition.coinValue;
+    expect(find.text('سکه: ${persianDigits(coins)}'), findsOneWidget);
+    expect(
+      find.text('امتیاز: ${persianDigits(game.distance.floor() + 2 * coins)}'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('starts and steers a fresh run from the Persian RTL menu', (
     tester,
   ) async {
@@ -102,6 +149,8 @@ void main() {
     }
     await tester.pump();
     expect(find.text('پایان بازی'), findsOneWidget);
+    final coins = persianDigits(freshGame.display.value.collectedCoins);
+    expect(find.text('سکه‌های جمع‌آوری‌شده: $coins'), findsOneWidget);
     expect(find.byTooltip('توقف'), findsNothing);
     final finalDistance = freshGame.distance;
     await tester.pump(const Duration(seconds: 2));

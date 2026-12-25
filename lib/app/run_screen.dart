@@ -8,16 +8,16 @@ import '../game/sharif_rush_game.dart';
 import '../models/game_configuration.dart';
 
 class RunScreen extends StatefulWidget {
-  const RunScreen({super.key, required this.tuning});
+  const RunScreen({super.key, required this.configuration});
 
-  final GameplayTuning tuning;
+  final GameConfiguration configuration;
 
   @override
   State<RunScreen> createState() => _RunScreenState();
 }
 
 class _RunScreenState extends State<RunScreen> {
-  late final _game = SharifRushGame(widget.tuning);
+  late final _game = SharifRushGame(widget.configuration);
   double? _swipeStartX;
 
   void _steer(DragUpdateDetails details) {
@@ -51,8 +51,12 @@ class _RunScreenState extends State<RunScreen> {
           ),
           ValueListenableBuilder(
             valueListenable: _game.display,
-            builder: (context, run, child) =>
-                _game.isGameOver ? GameOverOverlay(score: run.score) : child!,
+            builder: (context, run, child) => _game.isGameOver
+                ? GameOverOverlay(
+                    score: run.score,
+                    collectedCoins: run.collectedCoins,
+                  )
+                : child!,
             child: Align(
               alignment: Alignment.topCenter,
               child: RunHud(

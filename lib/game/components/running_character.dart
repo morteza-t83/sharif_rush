@@ -66,6 +66,7 @@ class Runner extends RunningCharacter {
   final double laneChangeSeconds;
   int _targetLane = 0;
   bool blinkHidden = false;
+  double collectionFlash = 0;
 
   void steer(int direction) {
     _targetLane = (_targetLane + direction).clamp(-1, 1);
@@ -84,5 +85,19 @@ class Runner extends RunningCharacter {
   @override
   void render(Canvas canvas) {
     if (!blinkHidden) super.render(canvas);
+    if (collectionFlash <= 0) return;
+    final point = projection.project(lane, depth);
+    final paint = Paint()
+      ..color = const Color(0xFFFFCC52).withValues(alpha: collectionFlash)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = point.scale * .05;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: point.position,
+        width: point.scale * (1.3 - collectionFlash * .55),
+        height: point.scale * .25,
+      ),
+      paint,
+    );
   }
 }

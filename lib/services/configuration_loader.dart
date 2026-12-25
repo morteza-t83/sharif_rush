@@ -36,7 +36,8 @@ Future<GameConfiguration> loadConfiguration(AssetBundle bundle) async {
       gameplay.obstacleMaxExtraGapSeconds <
           gameplay.obstacleMinExtraGapSeconds ||
       gameplay.collectibleMaxInterval < gameplay.collectibleMinInterval ||
-      gameplay.collectibleMaxCount < gameplay.collectibleMinCount) {
+      gameplay.collectibleMaxCount < gameplay.collectibleMinCount ||
+      gameplay.collectibleMaxSpacing < gameplay.collectibleMinSpacing) {
     throw const FormatException(
       'Gameplay maximums must meet or exceed minimums',
     );
@@ -104,8 +105,9 @@ double _number(
   Map<String, dynamic> json,
   String key, {
   bool probability = false,
+  double? defaultValue,
 }) {
-  final value = json[key];
+  final value = json.containsKey(key) ? json[key] : defaultValue;
   if (value is num &&
       value.isFinite &&
       (probability ? value >= 0 && value <= 1 : value > 0)) {
@@ -163,6 +165,21 @@ GameplayTuning _gameplay(Map<String, dynamic> json) => GameplayTuning(
   collectibleMaxInterval: _number(json, 'collectibleMaxInterval'),
   collectibleMinCount: _integer(json, 'collectibleMinCount'),
   collectibleMaxCount: _integer(json, 'collectibleMaxCount'),
+  collectibleLeadSeconds: _number(
+    json,
+    'collectibleLeadSeconds',
+    defaultValue: 2,
+  ),
+  collectibleMinSpacing: _number(
+    json,
+    'collectibleMinSpacing',
+    defaultValue: .8,
+  ),
+  collectibleMaxSpacing: _number(
+    json,
+    'collectibleMaxSpacing',
+    defaultValue: 2.2,
+  ),
   initialLives: _integer(json, 'initialLives'),
   invulnerabilitySeconds: _number(json, 'invulnerabilitySeconds'),
   magnetSeconds: _number(json, 'magnetSeconds'),

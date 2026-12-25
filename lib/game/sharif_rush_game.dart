@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import '../models/game_configuration.dart';
 import '../models/run_state.dart';
 import 'components/campus_course.dart';
+import 'components/collectible.dart';
 import 'components/obstacle.dart';
 import 'components/running_character.dart';
 import 'systems/collision_system.dart';
@@ -18,17 +19,26 @@ import 'track/track_projection.dart';
 import 'track/track_section.dart';
 
 class SharifRushGame extends FlameGame {
-  SharifRushGame(GameplayTuning tuning, {Random? random})
-    : _tuning = tuning,
-      _difficulty = DifficultySystem(tuning),
-      _run = RunState(
-        remainingLives: tuning.initialLives,
-        coinScoreMultiplier: tuning.coinScoreMultiplier,
-      ) {
-    _spawn = SpawnSystem(_difficulty, random ?? Random());
+  SharifRushGame(
+    GameConfiguration configuration, {
+    Random? random,
+    Random? collectibleRandom,
+  }) : _tuning = configuration.gameplay,
+       _difficulty = DifficultySystem(configuration.gameplay),
+       _run = RunState(
+         remainingLives: configuration.gameplay.initialLives,
+         coinScoreMultiplier: configuration.gameplay.coinScoreMultiplier,
+       ) {
+    _spawn = SpawnSystem(
+      _difficulty,
+      random ?? Random(),
+      collectibleRandom ?? Random(),
+      configuration.collectibles,
+    );
     _extendTrack(0);
   }
 
+  static const _collectionFlashSeconds = .3;
   final RunState _run;
   final GameplayTuning _tuning;
   final DifficultySystem _difficulty;
@@ -37,8 +47,12 @@ class SharifRushGame extends FlameGame {
   late final _health = HealthSystem(_run, _tuning.invulnerabilitySeconds);
   final _sections = <TrackSection>[];
   final _obstacles = <Obstacle>[];
+  final _collectibles = <Collectible>[];
   final _obstacleLayer = Component();
+  final _collectibleLayer = Component();
   int _obstaclePriority = 0;
+  int _collectiblePriority = 0;
+  double _collectionFlashUntil = 0;
   final _projection = TrackProjection();
   late final _course = CampusCourse(_projection);
   late final _runner = Runner(
@@ -63,6 +77,8 @@ class SharifRushGame extends FlameGame {
   bool get manuallyPaused => _manuallyPaused;
   bool get isGameOver => _run.remainingLives == 0;
   List<TrackSection> get trackSections => List.unmodifiable(_sections);
+  List<CollectiblePlacement> get collectibles =>
+      List.unmodifiable(_collectibles.map((item) => item.placement));
   TrackPoint projectTrackPoint(double lane, double depth) =>
       _projection.project(lane, depth);
 
@@ -94,6 +110,7 @@ class SharifRushGame extends FlameGame {
     await addAll([
       _course,
       _obstacleLayer,
+      _collectibleLayer,
       _runner,
       RunningCharacter(
         projection: _projection,
@@ -118,23 +135,27 @@ class SharifRushGame extends FlameGame {
     while (_run.elapsedTime < frameEnd && !isGameOver) {
       final start = _run.elapsedTime;
       // Bound the lookahead even if a single frame spans much of the run.
-      final end = min(frameEnd, start + 1);
-      final contacts = _collision.sweep(
-        runner: _runner,
-        obstacles: _obstacles,
-        start: start,
-        end: end,
-      );
-      _run.elapsedTime = _health.resolve(contacts, end);
+      final end = min(min(frameEnd, start + 1), _spawn.nextCollectibleTime);
+      _run.elapsedTime = _resolveContacts(start, end);
+      _health.advanceTo(_run.elapsedTime);
       _run.distance = _difficulty.distanceAt(_run.elapsedTime);
       _runner.advanceLaterally(_run.elapsedTime - start);
       _removePassedTrack();
-      if (!isGameOver) _extendTrack(_run.elapsedTime);
+      if (!isGameOver) {
+        _extendTrack(_run.elapsedTime);
+        if (end == _spawn.nextCollectibleTime) _spawnCollectibles();
+      }
     }
     _course.distance = _run.distance;
     for (final obstacle in _obstacles) {
       obstacle.runnerDistance = _run.distance;
     }
+    for (final item in _collectibles) {
+      item.runnerDistance = _run.distance;
+    }
+    _runner.collectionFlash =
+        max(0, _collectionFlashUntil - _run.elapsedTime) /
+        _collectionFlashSeconds;
     _runner.blinkHidden =
         !isGameOver &&
         invulnerabilityRemaining > 0 &&
@@ -146,8 +167,62 @@ class SharifRushGame extends FlameGame {
     _display.value = _runDisplay;
   }
 
-  void _extendTrack(double elapsedTime) {
-    final horizon = _difficulty.distanceAt(elapsedTime + 3);
+  double _resolveContacts(double start, double end) {
+    final obstacles = _collision.sweep(
+      runner: _runner,
+      objects: _obstacles,
+      hitbox: (obstacle) => obstacle.placement.hitbox,
+      start: start,
+      end: end,
+    );
+    final pickups = _collision.sweep(
+      runner: _runner,
+      objects: _collectibles,
+      hitbox: (item) => item.placement.hitbox,
+      start: start,
+      end: end,
+    );
+    var nextPickup = 0;
+    void collectThrough(double time) {
+      while (nextPickup < pickups.length && pickups[nextPickup].enter <= time) {
+        final pickup = pickups[nextPickup++];
+        final item = pickup.object;
+        _collectibles.remove(item);
+        item.removeFromParent();
+        _run.collectedCoins += item.coinValue;
+        _collectionFlashUntil = pickup.enter + _collectionFlashSeconds;
+      }
+    }
+
+    for (final obstacle in obstacles) {
+      final damageTime = _health.damageTime(obstacle);
+      if (damageTime == null) continue;
+      // An overlap can become damaging when invulnerability expires.
+      // Merge pickups against the actual damage time and include exact ties.
+      collectThrough(damageTime);
+      _health.damage(obstacle.object, damageTime);
+      if (isGameOver) return damageTime;
+    }
+    collectThrough(end);
+    return end;
+  }
+
+  void _spawnCollectibles() {
+    for (final placement in _spawn.nextCollectibleGroup(_extendTrackTo)) {
+      final item = Collectible(
+        placement,
+        _projection,
+        priority: _collectiblePriority--,
+      );
+      _collectibles.add(item);
+      _collectibleLayer.add(item);
+    }
+  }
+
+  void _extendTrack(double elapsedTime) =>
+      _extendTrackTo(_difficulty.distanceAt(elapsedTime + 3));
+
+  Iterable<TrackSection> _extendTrackTo(double horizon) {
     while (_sections.isEmpty || _sections.last.end < horizon) {
       final section = _spawn.nextSection();
       _sections.add(section);
@@ -162,6 +237,7 @@ class SharifRushGame extends FlameGame {
         _obstacleLayer.add(obstacle);
       }
     }
+    return _sections;
   }
 
   void _removePassedTrack() {
@@ -170,6 +246,11 @@ class SharifRushGame extends FlameGame {
     _obstacles.removeWhere((obstacle) {
       if (obstacle.placement.hitbox.bottom >= cutoff) return false;
       obstacle.removeFromParent();
+      return true;
+    });
+    _collectibles.removeWhere((item) {
+      if (item.placement.hitbox.bottom >= cutoff) return false;
+      item.removeFromParent();
       return true;
     });
   }
