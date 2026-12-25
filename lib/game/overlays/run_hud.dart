@@ -5,16 +5,10 @@ import '../../app/persian_digits.dart';
 import '../../models/run_state.dart';
 
 class RunHud extends StatelessWidget {
-  const RunHud({
-    super.key,
-    required this.display,
-    required this.isPaused,
-    required this.onTogglePause,
-  });
+  const RunHud({super.key, required this.display, required this.onPause});
 
   final ValueListenable<RunDisplay> display;
-  final bool isPaused;
-  final VoidCallback onTogglePause;
+  final VoidCallback onPause;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -35,9 +29,9 @@ class RunHud extends StatelessWidget {
           ],
         ),
         child: IconButton(
-          tooltip: isPaused ? 'ادامه' : 'توقف',
-          onPressed: onTogglePause,
-          icon: Icon(isPaused ? Icons.play_arrow : Icons.pause),
+          tooltip: 'توقف',
+          onPressed: onPause,
+          icon: const Icon(Icons.pause),
         ),
       ),
     ),
