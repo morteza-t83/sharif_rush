@@ -65,13 +65,24 @@ class Runner extends RunningCharacter {
 
   final double laneChangeSeconds;
   int _targetLane = 0;
+  bool blinkHidden = false;
 
   void steer(int direction) {
     _targetLane = (_targetLane + direction).clamp(-1, 1);
   }
 
-  void advanceLaterally(double dt) {
+  double laneAfter(double dt) {
     final step = dt / laneChangeSeconds;
-    lane = _targetLane.clamp(lane - step, lane + step).toDouble();
+    if ((_targetLane - lane).abs() <= step + 1e-12) {
+      return _targetLane.toDouble();
+    }
+    return _targetLane.clamp(lane - step, lane + step).toDouble();
+  }
+
+  void advanceLaterally(double dt) => lane = laneAfter(dt);
+
+  @override
+  void render(Canvas canvas) {
+    if (!blinkHidden) super.render(canvas);
   }
 }

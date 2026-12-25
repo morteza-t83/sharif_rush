@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,12 +7,144 @@ import 'package:sharif_rush/game/sharif_rush_game.dart';
 import 'package:sharif_rush/models/game_configuration.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
 
+import 'support/changed_bundle.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late GameplayTuning tuning;
 
   setUpAll(() async {
     tuning = (await loadConfiguration(rootBundle)).gameplay;
+  });
+
+  test('a large frame detects an obstacle between its endpoints', () {
+    final game = SharifRushGame(tuning, random: Random(3));
+    addTearDown(game.onDispose);
+    final obstacle = game.trackSections.first.obstacles.first;
+    final lane = obstacle.hitbox.center.dx;
+    if (lane < 0) game.swipeLeft();
+    if (lane > 0) game.swipeRight();
+
+    final endTime = timeAtDistance(obstacle.hitbox.bottom + 0.5);
+    game.update(endTime);
+
+    expect(game.display.value.remainingLives, 2);
+    expect(game.invulnerabilityRemaining, inExclusiveRange(1.0, 1.5));
+  });
+
+  test('crossing the middle lane hits an obstacle during the swipe', () {
+    final game = SharifRushGame(tuning, random: Random(3));
+    addTearDown(game.onDispose);
+    final section = game.trackSections.firstWhere(
+      (section) =>
+          section.safeLane != 0 &&
+          section.obstacles.any((obstacle) => obstacle.hitbox.center.dx == 0),
+    );
+    final middle = section.obstacles.singleWhere(
+      (o) => o.hitbox.center.dx == 0,
+    );
+    for (final earlier in game.trackSections.takeWhile((s) => s != section)) {
+      steerTo(game, earlier.safeLane);
+      final clear = timeAtDistance(earlier.end + .35) + 1e-8;
+      game.update(clear - game.elapsedTime);
+    }
+    steerTo(game, section.safeLane);
+    final startOfSwipe = timeAtDistance(middle.hitbox.top - .35) - .2;
+    game.update(startOfSwipe - game.elapsedTime);
+    expect(game.display.value.remainingLives, 3);
+
+    steerTo(game, -section.safeLane);
+    game.update(.4);
+    expect(game.runnerLane, -section.safeLane);
+    expect(game.display.value.remainingLives, 2);
+  });
+
+  test('damage is applied once and invulnerability only uses active time', () {
+    final game = SharifRushGame(tuning, random: Random(3));
+    addTearDown(game.onDispose);
+    final first = game.trackSections.first.obstacles.first;
+    steerTo(game, first.hitbox.center.dx.round());
+    final impact = timeAtDistance(first.hitbox.top - .35);
+    game.update(impact + .01);
+    expect(game.display.value.remainingLives, 2);
+    expect(game.invulnerabilityRemaining, closeTo(1.49, 1e-9));
+
+    game.update(.05);
+    expect(game.display.value.remainingLives, 2);
+    expect(game.invulnerabilityRemaining, closeTo(1.44, 1e-9));
+    game.togglePause();
+    game.update(2);
+    expect(game.invulnerabilityRemaining, closeTo(1.44, 1e-9));
+    game.togglePause();
+
+    game.update(1.44);
+    expect(game.invulnerabilityRemaining, closeTo(0, 1e-9));
+    expect(game.display.value.remainingLives, 2);
+    game.update(10);
+    expect(game.display.value.remainingLives, lessThan(2));
+  });
+
+  test('an obstacle cannot damage again after invulnerability expires during overlap', () async {
+    const path = 'assets/config/gameplay.json';
+    final source = await rootBundle.loadString(path);
+    final config = await loadConfiguration(
+      ChangedBundle(
+        path,
+        source.replaceFirst(
+          '"invulnerabilitySeconds": 1.5',
+          '"invulnerabilitySeconds": 0.04',
+        ),
+      ),
+    );
+    final game = SharifRushGame(config.gameplay, random: Random(3));
+    addTearDown(game.onDispose);
+    final obstacle = game.trackSections.first.obstacles.first;
+    steerTo(game, obstacle.hitbox.center.dx.round());
+
+    final impact = timeAtDistance(obstacle.hitbox.top - .35);
+    game.update(impact + .01);
+    expect(game.display.value.remainingLives, 2);
+    game.update(.06);
+    expect(game.invulnerabilityRemaining, 0);
+    expect(game.distance, lessThan(obstacle.hitbox.bottom + .35));
+    game.update(.02);
+    expect(game.display.value.remainingLives, 2);
+  });
+
+  test('fatal impact freezes the exact time, distance and display', () {
+    final game = SharifRushGame(tuning, random: Random(3));
+    final replay = SharifRushGame(tuning, random: Random(3));
+    addTearDown(game.onDispose);
+    addTearDown(replay.onDispose);
+
+    game.update(100);
+    while (!replay.isGameOver && replay.elapsedTime < 100) {
+      replay.update(.013);
+    }
+    expect(game.isGameOver, isTrue);
+    expect(game.paused, isTrue);
+    final centerImpacts = game.trackSections
+        .expand((s) => s.obstacles)
+        .where((o) => o.hitbox.center.dx == 0)
+        .map((o) => o.hitbox.top - .35);
+    expect(
+      centerImpacts.any((impact) => (game.distance - impact).abs() < 1e-9),
+      isTrue,
+    );
+    expect(game.elapsedTime, closeTo(timeAtDistance(game.distance), 1e-9));
+    expect(game.elapsedTime, closeTo(replay.elapsedTime, 1e-9));
+    expect(game.display.value.remainingLives, 0);
+
+    final result = game.display.value;
+    final distance = game.distance;
+    game.togglePause();
+    game.resumeEngine();
+    game.swipeLeft();
+    game.update(5);
+    expect(game.paused, isTrue);
+    expect(game.distance, distance);
+    expect(game.runnerLane, 0);
+    expect(game.display.value, result);
   });
 
   test('rapid swipes replace the target and respect both lane limits', () {
@@ -45,8 +179,8 @@ void main() {
     expect(game.runnerLane, 1);
   });
 
-  test('advances without input and stops accelerating at 120 seconds', () {
-    final game = SharifRushGame(tuning);
+  test('seeded safe route remains reachable through the speed cap', () {
+    final game = SharifRushGame(tuning, random: Random(17));
     addTearDown(game.onDispose);
     expect(game.display.value, (
       score: 0,
@@ -55,25 +189,49 @@ void main() {
     ));
     expect(game.forwardSpeed, 8);
 
-    game.update(10);
-    expect(game.forwardSpeed, 9);
-    expect(game.distance, 85);
-    expect(game.display.value.score, 85);
-    game.update(109);
-    expect(game.forwardSpeed, closeTo(19.9, 1e-9));
-    game.update(1);
+    final first = game.trackSections.first;
+    final obstacleCounts = <int>{};
+    final obstacleKinds = <Object>{};
+    final gapTimes = <double>{};
+    var previousLane = 0;
+    while (game.elapsedTime < 130) {
+      final section = game.trackSections.firstWhere(
+        (s) => s.end + .35 > game.distance,
+      );
+      final gapTime = timeAtDistance(section.start - .35) - game.elapsedTime;
+      expect(
+        gapTime,
+        greaterThan(.6 + (section.safeLane - previousLane).abs() * .2),
+      );
+      gapTimes.add(gapTime);
+      obstacleCounts.add(section.obstacles.length);
+      for (final obstacle in section.obstacles) {
+        obstacleKinds.add(obstacle.kind);
+        expect(obstacle.hitbox.top, greaterThanOrEqualTo(section.start));
+        expect(obstacle.hitbox.bottom, lessThanOrEqualTo(section.end + 1e-9));
+        expect(obstacle.hitbox.left, greaterThan(-1.5));
+        expect(obstacle.hitbox.right, lessThan(1.5));
+        expect(
+          obstacle.hitbox.left > section.safeLane + .24 ||
+              obstacle.hitbox.right < section.safeLane - .24,
+          isTrue,
+        );
+      }
+      game.update(min(.6, 130 - game.elapsedTime));
+      steerTo(game, section.safeLane);
+      final clear = min(130.0, timeAtDistance(section.end + .35) + 1e-8);
+      game.update(clear - game.elapsedTime);
+      expect(game.display.value.remainingLives, 3);
+      previousLane = section.safeLane;
+    }
+
+    expect(obstacleCounts, {1, 2});
+    expect(obstacleKinds, hasLength(3));
+    expect(gapTimes, hasLength(greaterThan(10)));
+    expect(game.trackSections, isNot(contains(first)));
     expect(game.forwardSpeed, 20);
-    expect(game.distance, closeTo(1680, 1e-9));
-    game.update(1);
-    expect(game.forwardSpeed, 20);
-    expect(game.distance, closeTo(1700, 1e-9));
-    game.update(10);
-    expect(game.forwardSpeed, 20);
-    expect(game.display.value, (
-      score: 1900,
-      remainingLives: 3,
-      collectedCoins: 0,
-    ));
+    expect(game.distance, closeTo(1880, 1e-9));
+    expect(game.display.value.score, 1880);
   });
 
   test(
@@ -104,4 +262,19 @@ void main() {
       expect(game.runnerLane, 1);
     },
   );
+}
+
+double timeAtDistance(double distance) => distance >= 1680
+    ? 120 + (distance - 1680) / 20
+    : distance / (4 + sqrt(16 + .05 * distance));
+
+void steerTo(SharifRushGame game, int lane) {
+  final steps = lane - game.runnerLane.round();
+  for (var i = 0; i < steps.abs(); i++) {
+    if (steps < 0) {
+      game.swipeLeft();
+    } else {
+      game.swipeRight();
+    }
+  }
 }

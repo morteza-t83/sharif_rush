@@ -4,6 +4,8 @@
   "speedIncreasePerSecond": 0.1,
   "maximumSpeed": 20,
   "reactionSeconds": 0.6,
+  "obstacleMinExtraGapSeconds": 0.15,
+  "obstacleMaxExtraGapSeconds": 0.75,
   "collectibleMinInterval": 1.5,
   "collectibleMaxInterval": 3,
   "collectibleMinCount": 1,

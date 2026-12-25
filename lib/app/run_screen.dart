@@ -2,6 +2,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../game/overlays/game_over_overlay.dart';
 import '../game/overlays/run_hud.dart';
 import '../game/sharif_rush_game.dart';
 import '../models/game_configuration.dart';
@@ -48,12 +49,17 @@ class _RunScreenState extends State<RunScreen> {
             onHorizontalDragUpdate: _steer,
             child: GameWidget(game: _game),
           ),
-          Align(
-            alignment: Alignment.topCenter,
-            child: RunHud(
-              display: _game.display,
-              isPaused: _game.manuallyPaused,
-              onTogglePause: () => setState(_game.togglePause),
+          ValueListenableBuilder(
+            valueListenable: _game.display,
+            builder: (context, run, child) =>
+                _game.isGameOver ? GameOverOverlay(score: run.score) : child!,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: RunHud(
+                display: _game.display,
+                isPaused: _game.manuallyPaused,
+                onTogglePause: () => setState(_game.togglePause),
+              ),
             ),
           ),
         ],

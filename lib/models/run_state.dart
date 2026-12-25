@@ -5,6 +5,7 @@ class RunState {
   double elapsedTime = 0;
   double distance = 0;
   int remainingLives;
+  double invulnerabilityRemaining = 0;
   int collectedCoins = 0;
 
   int get score => distance.floor() + collectedCoins * coinScoreMultiplier;
