@@ -23,7 +23,11 @@ class SpawnSystem {
     final clearTime = _difficulty.timeAtDistance(
       _previousEnd + runnerHalfLength,
     );
-    final extraTime = .15 + _random.nextDouble() * tuning.reactionSeconds;
+    final extraTime =
+        tuning.obstacleMinExtraGapSeconds +
+        _random.nextDouble() *
+            (tuning.obstacleMaxExtraGapSeconds -
+                tuning.obstacleMinExtraGapSeconds);
     final start =
         _difficulty.distanceAt(
           clearTime + tuning.reactionSeconds + changeTime + extraTime,

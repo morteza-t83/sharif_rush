@@ -119,7 +119,6 @@ class SharifRushGame extends FlameGame {
       final start = _run.elapsedTime;
       // Bound the lookahead even if a single frame spans much of the run.
       final end = min(frameEnd, start + 1);
-      _extendTrack(end);
       final contacts = _collision.sweep(
         runner: _runner,
         obstacles: _obstacles,
@@ -130,6 +129,7 @@ class SharifRushGame extends FlameGame {
       _run.distance = _difficulty.distanceAt(_run.elapsedTime);
       _runner.advanceLaterally(_run.elapsedTime - start);
       _removePassedTrack();
+      if (!isGameOver) _extendTrack(_run.elapsedTime);
     }
     _course.distance = _run.distance;
     for (final obstacle in _obstacles) {

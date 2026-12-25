@@ -55,6 +55,8 @@ class GameplayTuning {
     required this.speedIncreasePerSecond,
     required this.maximumSpeed,
     required this.reactionSeconds,
+    required this.obstacleMinExtraGapSeconds,
+    required this.obstacleMaxExtraGapSeconds,
     required this.collectibleMinInterval,
     required this.collectibleMaxInterval,
     required this.collectibleMinCount,
@@ -74,6 +76,8 @@ class GameplayTuning {
   final double speedIncreasePerSecond;
   final double maximumSpeed;
   final double reactionSeconds;
+  final double obstacleMinExtraGapSeconds;
+  final double obstacleMaxExtraGapSeconds;
   final double collectibleMinInterval;
   final double collectibleMaxInterval;
   final int collectibleMinCount;

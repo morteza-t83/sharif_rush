@@ -7,6 +7,8 @@ import 'package:sharif_rush/game/sharif_rush_game.dart';
 import 'package:sharif_rush/models/game_configuration.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
 
+import 'support/changed_bundle.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late GameplayTuning tuning;
@@ -80,6 +82,33 @@ void main() {
     expect(game.display.value.remainingLives, 2);
     game.update(10);
     expect(game.display.value.remainingLives, lessThan(2));
+  });
+
+  test('an obstacle cannot damage again after invulnerability expires during overlap', () async {
+    const path = 'assets/config/gameplay.json';
+    final source = await rootBundle.loadString(path);
+    final config = await loadConfiguration(
+      ChangedBundle(
+        path,
+        source.replaceFirst(
+          '"invulnerabilitySeconds": 1.5',
+          '"invulnerabilitySeconds": 0.04',
+        ),
+      ),
+    );
+    final game = SharifRushGame(config.gameplay, random: Random(3));
+    addTearDown(game.onDispose);
+    final obstacle = game.trackSections.first.obstacles.first;
+    steerTo(game, obstacle.hitbox.center.dx.round());
+
+    final impact = timeAtDistance(obstacle.hitbox.top - .35);
+    game.update(impact + .01);
+    expect(game.display.value.remainingLives, 2);
+    game.update(.06);
+    expect(game.invulnerabilityRemaining, 0);
+    expect(game.distance, lessThan(obstacle.hitbox.bottom + .35));
+    game.update(.02);
+    expect(game.display.value.remainingLives, 2);
   });
 
   test('fatal impact freezes the exact time, distance and display', () {

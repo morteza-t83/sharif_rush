@@ -33,6 +33,8 @@ Future<GameConfiguration> loadConfiguration(AssetBundle bundle) async {
     throw const FormatException('Incomplete collectible or mission catalog');
   }
   if (gameplay.maximumSpeed < gameplay.initialSpeed ||
+      gameplay.obstacleMaxExtraGapSeconds <
+          gameplay.obstacleMinExtraGapSeconds ||
       gameplay.collectibleMaxInterval < gameplay.collectibleMinInterval ||
       gameplay.collectibleMaxCount < gameplay.collectibleMinCount) {
     throw const FormatException(
@@ -155,6 +157,8 @@ GameplayTuning _gameplay(Map<String, dynamic> json) => GameplayTuning(
   speedIncreasePerSecond: _number(json, 'speedIncreasePerSecond'),
   maximumSpeed: _number(json, 'maximumSpeed'),
   reactionSeconds: _number(json, 'reactionSeconds'),
+  obstacleMinExtraGapSeconds: _number(json, 'obstacleMinExtraGapSeconds'),
+  obstacleMaxExtraGapSeconds: _number(json, 'obstacleMaxExtraGapSeconds'),
   collectibleMinInterval: _number(json, 'collectibleMinInterval'),
   collectibleMaxInterval: _number(json, 'collectibleMaxInterval'),
   collectibleMinCount: _integer(json, 'collectibleMinCount'),

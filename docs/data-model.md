@@ -42,6 +42,8 @@ Bundle editable JSON configuration with the application:
 
 Load the documents at app startup, validate values, unique identifiers, and asset references, and convert the results to typed Dart models. The app uses shared configuration data offline throughout gameplay.
 
+`obstacleMinExtraGapSeconds` and `obstacleMaxExtraGapSeconds` bound the randomized time added after obstacle clearance, the reaction allowance, and the required lane travel. The initial bounds are 0.15 and 0.75 active seconds.
+
 ## Temporary run state
 
 `RunState` is the authoritative temporary state for one run and contains:
