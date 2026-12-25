@@ -1,0 +1,32 @@
+[
+  {
+    "id": "collect-books",
+    "objective": "books",
+    "target": 5,
+    "reward": 50
+  },
+  {
+    "id": "survive",
+    "objective": "survival",
+    "target": 60,
+    "reward": 100
+  },
+  {
+    "id": "travel",
+    "objective": "distance",
+    "target": 500,
+    "reward": 75
+  },
+  {
+    "id": "collect-coins",
+    "objective": "coins",
+    "target": 100,
+    "reward": 50
+  },
+  {
+    "id": "activate-power-up",
+    "objective": "powerUps",
+    "target": 1,
+    "reward": 25
+  }
+]

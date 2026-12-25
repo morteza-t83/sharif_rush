@@ -1,0 +1,19 @@
+{
+  "laneChangeSeconds": 0.2,
+  "initialSpeed": 8,
+  "speedIncreasePerSecond": 0.1,
+  "maximumSpeed": 20,
+  "reactionSeconds": 0.6,
+  "collectibleMinInterval": 1.5,
+  "collectibleMaxInterval": 3,
+  "collectibleMinCount": 1,
+  "collectibleMaxCount": 4,
+  "initialLives": 3,
+  "invulnerabilitySeconds": 1.5,
+  "magnetSeconds": 8,
+  "magnetReachSeconds": 0.75,
+  "powerUpChance": 0.1,
+  "shieldChance": 0.5,
+  "powerUpCooldownSeconds": 10,
+  "coinScoreMultiplier": 2
+}

@@ -1,0 +1,30 @@
+[
+  {
+    "id": "runner-student",
+    "role": "runner",
+    "name": "دانشجو",
+    "price": 0,
+    "sprite": "assets/images/placeholder.png"
+  },
+  {
+    "id": "runner-campus",
+    "role": "runner",
+    "name": "دوندهٔ دانشگاه",
+    "price": 500,
+    "sprite": "assets/images/placeholder.png"
+  },
+  {
+    "id": "chaser-guard",
+    "role": "chaser",
+    "name": "نگهبان",
+    "price": 0,
+    "sprite": "assets/images/placeholder.png"
+  },
+  {
+    "id": "chaser-campus",
+    "role": "chaser",
+    "name": "نگهبان دانشگاه",
+    "price": 500,
+    "sprite": "assets/images/placeholder.png"
+  }
+]
