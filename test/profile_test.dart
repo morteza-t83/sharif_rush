@@ -50,7 +50,12 @@ void main() {
     var now = start;
     final state = await ProfileState.open(store, configuration, now: () => now);
     addTearDown(state.dispose);
-    final first = RunResult(score: 20, distance: 12, collectedCoins: 4);
+    final first = RunResult(
+      score: 20,
+      distance: 12,
+      collectedCoins: 4,
+      missionRewardCoins: 50,
+    );
     final second = RunResult(score: 20, distance: 16, collectedCoins: 2);
 
     store.beforeSave = () async => throw StateError('Save failed');
@@ -80,7 +85,7 @@ void main() {
     expect(await Future.wait([retry, settle, duplicate]), everyElement(isTrue));
     expect(attempts, 2);
     expect(state.settlementSaveFailed, isFalse);
-    expect(state.profile.coinBalance, 6);
+    expect(state.profile.coinBalance, 56);
     expect(state.profile.leaderboard.map((entry) => entry.distance), [12, 16]);
     expect(state.profile.leaderboard.map((entry) => entry.recordedAt), [
       start,

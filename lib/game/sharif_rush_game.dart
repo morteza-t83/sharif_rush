@@ -14,6 +14,7 @@ import 'components/running_character.dart';
 import 'systems/collision_system.dart';
 import 'systems/difficulty_system.dart';
 import 'systems/health_system.dart';
+import 'systems/mission_system.dart';
 import 'systems/power_up_system.dart';
 import 'systems/spawn_system.dart';
 import 'track/track_projection.dart';
@@ -26,12 +27,18 @@ class SharifRushGame extends FlameGame {
     GameConfiguration configuration, {
     Random? random,
     Random? collectibleRandom,
+    Random? missionRandom,
   }) : _tuning = configuration.gameplay,
        _difficulty = DifficultySystem(configuration.gameplay),
        _run = RunState(
          remainingLives: configuration.gameplay.initialLives,
          coinScoreMultiplier: configuration.gameplay.coinScoreMultiplier,
        ) {
+    _missions = MissionSystem(
+      _run,
+      configuration.missions,
+      missionRandom ?? Random(),
+    );
     _spawn = SpawnSystem(
       _difficulty,
       random ?? Random(),
@@ -46,6 +53,7 @@ class SharifRushGame extends FlameGame {
   final GameplayTuning _tuning;
   final DifficultySystem _difficulty;
   late final SpawnSystem _spawn;
+  late final MissionSystem _missions;
   late final _collision = CollisionSystem(_difficulty);
   late final _health = HealthSystem(_run, _tuning.invulnerabilitySeconds);
   late final _powerUps = PowerUpSystem(_run, _difficulty);
@@ -74,6 +82,8 @@ class SharifRushGame extends FlameGame {
     score: _run.score,
     remainingLives: _run.remainingLives,
     collectedCoins: _run.collectedCoins,
+    missionProgress: _run.missionProgress,
+    missionRewardCoins: _missions.rewardCoins,
     shieldActive: _run.shieldActive,
     magnetRemaining: _run.magnetRemaining,
     pickupFeedback: _run.elapsedTime < _feedbackUntil ? _pickupFeedback : null,
@@ -146,6 +156,7 @@ class SharifRushGame extends FlameGame {
       score: _run.score,
       distance: _run.distance,
       collectedCoins: _run.collectedCoins,
+      missionRewardCoins: _missions.rewardCoins,
     );
   }
 
@@ -185,6 +196,7 @@ class SharifRushGame extends FlameGame {
       _powerUps.advanceTo(_run.elapsedTime);
       if (isGameOver) _powerUps.clear();
       _run.distance = _difficulty.distanceAt(_run.elapsedTime);
+      _missions.update();
       _runner.advanceLaterally(_run.elapsedTime - start);
       _removePassedTrack();
       if (!isGameOver) {
@@ -293,6 +305,7 @@ class SharifRushGame extends FlameGame {
     final kind = item.placement.powerUp;
     if (kind == null) {
       _run.collectedCoins += item.coinValue;
+      if (item.placement.definition?.id == 'book') _run.collectedBooks++;
       _collectionFlashUntil = max(
         _collectionFlashUntil,
         time + _collectionFlashSeconds,
@@ -301,6 +314,7 @@ class SharifRushGame extends FlameGame {
       return;
     }
     _powerUps.activate(kind, time);
+    _run.powerUpActivations++;
     _showFeedback(switch (kind) {
       PowerUpKind.shield => PickupFeedback.shieldActivated,
       PowerUpKind.magnet => PickupFeedback.magnetActivated,

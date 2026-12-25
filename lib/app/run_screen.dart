@@ -175,6 +175,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         score: run.score,
         bestScore: widget.profile.profile.bestScore,
         collectedCoins: run.collectedCoins,
+        missionRewardCoins: run.missionRewardCoins,
         onRestart: _restart,
         onMenu: _returnToMenu,
         saveNotice: child!,

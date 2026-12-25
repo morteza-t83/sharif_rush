@@ -58,3 +58,5 @@ Load the documents at app startup, validate values, unique identifiers, and asse
 Score is derived from distance and collected item coins. Forward speed is derived from elapsed active gameplay time and the configured difficulty formula. Logical positions of the runner and moving track objects belong to their respective game components.
 
 The run state is reset for each new run and is not persisted across app launches.
+
+The run result captures earned mission reward coins separately from collected coins and score. Settlement credits both coin totals to the permanent balance in the same profile save and records the score, distance, and collected item coins in the leaderboard.

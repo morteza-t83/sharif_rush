@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/persian_digits.dart';
+import '../../models/game_configuration.dart';
 import '../../models/run_state.dart';
 
 class RunHud extends StatelessWidget {
@@ -38,6 +39,17 @@ class RunHud extends StatelessWidget {
                 PickupFeedback.coins => 'سکه دریافت شد',
               }),
             child!,
+            for (final entry in run.missionProgress)
+              Text(
+                '${switch (entry.mission.objective) {
+                  MissionObjective.books => 'کتاب',
+                  MissionObjective.survival => 'زمان (ثانیه)',
+                  MissionObjective.distance => 'مسافت (متر)',
+                  MissionObjective.coins => 'سکهٔ آیتم',
+                  MissionObjective.powerUps => 'فعال‌سازی قدرت ویژه',
+                }}: ${persianDigits(entry.progress)} از ${persianDigits(entry.mission.target)}'
+                '${entry.progress >= entry.mission.target ? ' ✓' : ''}',
+              ),
           ],
         ),
         child: IconButton(
