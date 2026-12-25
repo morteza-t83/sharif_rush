@@ -57,6 +57,7 @@ Follow the approved directory structure and responsibilities in [docs/architectu
 - Work on topic branches using `<type>/<ticket-id>-<short-description>`, with a short kebab-case description. Examples: `feat/12-lane-movement`, `fix/23-duplicate-settlement`, and `docs/34-update-architecture`.
 - Use Conventional Commits (`type(scope): description`, with scope optional), such as `feat(game): add lane movement` or `fix(storage): prevent duplicate settlement`.
 - Keep commits and pull requests focused on the assigned ticket. Reference the ticket in the pull request and include the change summary and validation results.
+- All pull request titles must follow Conventional Commits: `type(scope): description`, with the scope optional (`type: description`).
 - Merge changes into `master` through pull requests using squash merging. Use a Conventional Commit message for the resulting squash commit.
 
 ## Agent workflow
