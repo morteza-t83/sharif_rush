@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../../app/persian_digits.dart';
+import '../../app/settlement_save_notice.dart';
 import '../../state/profile_state.dart';
 
 class MainMenu extends StatelessWidget {
-  const MainMenu({super.key, required this.profile, required this.onStart});
+  const MainMenu({
+    super.key,
+    required this.profile,
+    required this.onStart,
+    required this.onLeaderboard,
+  });
 
   final ProfileState profile;
   final void Function(BuildContext) onStart;
+  final void Function(BuildContext) onLeaderboard;
 
   @override
   Widget build(BuildContext context) {
@@ -49,10 +56,15 @@ class MainMenu extends StatelessWidget {
                       );
                     },
                   ),
+                  SettlementSaveNotice(profile: profile),
                   const SizedBox(height: 20),
                   FilledButton(
                     onPressed: () => onStart(context),
                     child: const Text('شروع'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => onLeaderboard(context),
+                    child: const Text('جدول رکوردها'),
                   ),
                 ],
               ),

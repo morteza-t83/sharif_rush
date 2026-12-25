@@ -61,6 +61,7 @@ class SharifRushGame extends FlameGame {
   );
   late final _display = ValueNotifier<RunDisplay>(_runDisplay);
   bool _manuallyPaused = false;
+  RunResult? _finalResult;
 
   RunDisplay get _runDisplay => (
     score: _run.score,
@@ -91,7 +92,7 @@ class SharifRushGame extends FlameGame {
   }
 
   void togglePause() {
-    if (isGameOver) return;
+    if (isGameOver || _finalResult != null) return;
     _manuallyPaused = !_manuallyPaused;
     if (_manuallyPaused) {
       pauseEngine();
@@ -102,7 +103,16 @@ class SharifRushGame extends FlameGame {
 
   @override
   void resumeEngine() {
-    if (!isGameOver) super.resumeEngine();
+    if (!isGameOver && _finalResult == null) super.resumeEngine();
+  }
+
+  RunResult finishRun() {
+    pauseEngine();
+    return _finalResult ??= RunResult(
+      score: _run.score,
+      distance: _run.distance,
+      collectedCoins: _run.collectedCoins,
+    );
   }
 
   @override

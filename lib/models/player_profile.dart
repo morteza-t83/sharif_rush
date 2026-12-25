@@ -1,4 +1,5 @@
 import 'game_configuration.dart';
+import 'run_state.dart';
 
 typedef LeaderboardEntry = ({
   int score,
@@ -53,6 +54,29 @@ class PlayerProfile {
 
   int get bestScore => leaderboard.isEmpty ? 0 : leaderboard.first.score;
 
+  PlayerProfile withSettledRun(RunResult result, DateTime recordedAt) {
+    final entries = leaderboard.toList();
+    if (result.score > 0) {
+      // Insert after existing ties, even if the device clock changed.
+      final index = entries.indexWhere((entry) => entry.score < result.score);
+      entries.insert(index < 0 ? entries.length : index, (
+        score: result.score,
+        distance: result.distance,
+        collectedCoins: result.collectedCoins,
+        recordedAt: recordedAt,
+      ));
+    }
+    return PlayerProfile(
+      coinBalance: coinBalance + result.collectedCoins,
+      unlockedCharacterIds: unlockedCharacterIds,
+      selectedRunnerId: selectedRunnerId,
+      selectedChaserId: selectedChaserId,
+      leaderboard: entries.take(_leaderboardLimit),
+      musicEnabled: musicEnabled,
+      soundEffectsEnabled: soundEffectsEnabled,
+    );
+  }
+
   Map<String, Object> toJson() => {
     'coinBalance': coinBalance,
     'unlockedCharacterIds': unlockedCharacterIds.toList(),
@@ -72,8 +96,10 @@ class PlayerProfile {
   };
 }
 
+const _leaderboardLimit = 10;
+
 List<LeaderboardEntry> _readLeaderboard(List<dynamic> entries) {
-  if (entries.length > 10) {
+  if (entries.length > _leaderboardLimit) {
     throw const FormatException('Leaderboard exceeds ten entries');
   }
   final leaderboard = <LeaderboardEntry>[];
