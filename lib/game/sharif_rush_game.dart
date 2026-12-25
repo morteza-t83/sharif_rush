@@ -14,6 +14,7 @@ import 'components/running_character.dart';
 import 'systems/collision_system.dart';
 import 'systems/difficulty_system.dart';
 import 'systems/health_system.dart';
+import 'systems/power_up_system.dart';
 import 'systems/spawn_system.dart';
 import 'track/track_projection.dart';
 import 'track/track_section.dart';
@@ -47,6 +48,10 @@ class SharifRushGame extends FlameGame {
   late final SpawnSystem _spawn;
   late final _collision = CollisionSystem(_difficulty);
   late final _health = HealthSystem(_run, _tuning.invulnerabilitySeconds);
+  late final _powerUps = PowerUpSystem(_run, _difficulty);
+  final _attracted = <Collectible, double>{};
+  PickupFeedback? _pickupFeedback;
+  double _feedbackUntil = 0;
   final _sections = <TrackSection>[];
   final _obstacles = <Obstacle>[];
   final _collectibles = <Collectible>[];
@@ -69,6 +74,9 @@ class SharifRushGame extends FlameGame {
     score: _run.score,
     remainingLives: _run.remainingLives,
     collectedCoins: _run.collectedCoins,
+    shieldActive: _run.shieldActive,
+    magnetRemaining: _run.magnetRemaining,
+    pickupFeedback: _run.elapsedTime < _feedbackUntil ? _pickupFeedback : null,
   );
 
   ValueListenable<RunDisplay> get display => _display;
@@ -132,6 +140,8 @@ class SharifRushGame extends FlameGame {
 
   RunResult finishRun() {
     pauseEngine();
+    _powerUps.clear();
+    _display.value = _runDisplay;
     return _finalResult ??= RunResult(
       score: _run.score,
       distance: _run.distance,
@@ -172,6 +182,8 @@ class SharifRushGame extends FlameGame {
       final end = min(min(frameEnd, start + 1), _spawn.nextCollectibleTime);
       _run.elapsedTime = _resolveContacts(start, end);
       _health.advanceTo(_run.elapsedTime);
+      _powerUps.advanceTo(_run.elapsedTime);
+      if (isGameOver) _powerUps.clear();
       _run.distance = _difficulty.distanceAt(_run.elapsedTime);
       _runner.advanceLaterally(_run.elapsedTime - start);
       _removePassedTrack();
@@ -187,6 +199,16 @@ class SharifRushGame extends FlameGame {
     for (final item in _collectibles) {
       item.runnerDistance = _run.distance;
     }
+    _attracted.removeWhere((item, start) {
+      final progress = (_run.elapsedTime - start) / _collectionFlashSeconds;
+      if (progress >= 1) {
+        item.removeFromParent();
+        return true;
+      }
+      item.attractionProgress = progress;
+      item.targetLane = _runner.lane;
+      return false;
+    });
     _runner.collectionFlash =
         max(0, _collectionFlashUntil - _run.elapsedTime) /
         _collectionFlashSeconds;
@@ -218,15 +240,31 @@ class SharifRushGame extends FlameGame {
       end: end,
     );
     var nextPickup = 0;
+    var cursor = start;
+    void attractThrough(double time) {
+      if (!_powerUps.isMagnetActiveAt(cursor)) {
+        cursor = time;
+        return;
+      }
+      for (final item in _collectibles.toList()) {
+        if (item.coinValue <= 0) continue;
+        final arrival = _powerUps.attractionTime(
+          item.placement.hitbox.center.dy,
+          cursor,
+          time,
+        );
+        if (arrival != null) _collect(item, arrival, attracted: true);
+      }
+      cursor = time;
+    }
+
     void collectThrough(double time) {
       while (nextPickup < pickups.length && pickups[nextPickup].enter <= time) {
         final pickup = pickups[nextPickup++];
-        final item = pickup.object;
-        _collectibles.remove(item);
-        item.removeFromParent();
-        _run.collectedCoins += item.coinValue;
-        _collectionFlashUntil = pickup.enter + _collectionFlashSeconds;
+        attractThrough(pickup.enter);
+        _collect(pickup.object, pickup.enter);
       }
+      attractThrough(time);
     }
 
     for (final obstacle in obstacles) {
@@ -235,11 +273,43 @@ class SharifRushGame extends FlameGame {
       // An overlap can become damaging when invulnerability expires.
       // Merge pickups against the actual damage time and include exact ties.
       collectThrough(damageTime);
-      _health.damage(obstacle.object, damageTime);
+      final shielded = _powerUps.consumeShield();
+      _health.applyImpact(obstacle.object, damageTime, shielded: shielded);
+      if (shielded) _showFeedback(PickupFeedback.shieldConsumed, damageTime);
       if (isGameOver) return damageTime;
     }
     collectThrough(end);
     return end;
+  }
+
+  void _collect(Collectible item, double time, {bool attracted = false}) {
+    if (!_collectibles.remove(item)) return;
+    if (attracted) {
+      _attracted[item] = time;
+      item.runnerDistance = _difficulty.distanceAt(time);
+    } else {
+      item.removeFromParent();
+    }
+    final kind = item.placement.powerUp;
+    if (kind == null) {
+      _run.collectedCoins += item.coinValue;
+      _collectionFlashUntil = max(
+        _collectionFlashUntil,
+        time + _collectionFlashSeconds,
+      );
+      if (_feedbackUntil <= time) _showFeedback(PickupFeedback.coins, time);
+      return;
+    }
+    _powerUps.activate(kind, time);
+    _showFeedback(switch (kind) {
+      PowerUpKind.shield => PickupFeedback.shieldActivated,
+      PowerUpKind.magnet => PickupFeedback.magnetActivated,
+    }, time);
+  }
+
+  void _showFeedback(PickupFeedback feedback, double time) {
+    _pickupFeedback = feedback;
+    _feedbackUntil = time + 1;
   }
 
   void _spawnCollectibles() {

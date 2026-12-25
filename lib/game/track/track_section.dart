@@ -7,8 +7,11 @@ enum ObstacleKind { trafficCone, recyclingBin, deliveryCrate }
 // Rect x coordinates are in lane widths and y coordinates are in meters.
 typedef ObstaclePlacement = ({ObstacleKind kind, Rect hitbox});
 
+enum PowerUpKind { shield, magnet }
+
 typedef CollectiblePlacement = ({
-  CollectibleDefinition definition,
+  CollectibleDefinition? definition,
+  PowerUpKind? powerUp,
   Rect hitbox,
 });
 

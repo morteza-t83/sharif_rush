@@ -18,6 +18,171 @@ void main() {
     configuration = await loadConfiguration(rootBundle);
   });
 
+  test('a tied shield pickup prevents damage', () async {
+    final game = await courseWithPickup(front: 39.57, powerUpChance: 1);
+    addTearDown(game.onDispose);
+    game.update(4.844 - game.elapsedTime);
+    game.swipeRight();
+    game.update(.1061);
+    expect(game.display.value.remainingLives, 1);
+    expect(game.invulnerabilityRemaining, closeTo(1.4999, 1e-8));
+    expect(game.display.value.collectedCoins, 0);
+  });
+
+  test('magnet reaches across lanes once and expires in active time', () async {
+    final game = SharifRushGame(
+      await tune({
+        'maximumSpeed': 8,
+        'powerUpChance': 1,
+        'shieldChance': 0,
+        'collectibleMinInterval': 1.5,
+        'collectibleMaxInterval': 1.5,
+        'collectibleMaxCount': 1,
+        'obstacleMinExtraGapSeconds': 30,
+        'obstacleMaxExtraGapSeconds': 30,
+      }),
+      random: const FixedRandom(0),
+      collectibleRandom: const FixedRandom(.2, last: true),
+    );
+    addTearDown(game.onDispose);
+    game.swipeRight();
+    game.update(3.5);
+    expect(game.display.value.magnetRemaining, closeTo(7.95625, 1e-8));
+    game.swipeLeft();
+    game.update(.7);
+    expect(game.display.value.collectedCoins, 0);
+    game.update(.1);
+    expect(game.display.value.collectedCoins, 5);
+    game.update(.4);
+    expect(game.display.value.collectedCoins, 5);
+    game.pauseRun();
+    final remaining = game.display.value.magnetRemaining;
+    game.update(20);
+    expect(game.display.value.magnetRemaining, remaining);
+    game.resumeRun();
+    game.update(remaining);
+    expect(game.display.value.magnetRemaining, 0);
+    expect(game.collectibles.where((item) => item.powerUp != null), isEmpty);
+    game.update(.6);
+    expect(
+      game.collectibles.singleWhere((item) => item.powerUp != null).powerUp,
+      PowerUpKind.magnet,
+    );
+  });
+
+  test('seeded power-ups use clear slots and respect spawn cooldown', () async {
+    final game = SharifRushGame(
+      await tune({'initialLives': 1000}),
+      random: Random(17),
+      collectibleRandom: Random(11),
+    );
+    addTearDown(game.onDispose);
+    final seen = <CollectiblePlacement>{};
+    final kinds = <PowerUpKind>{};
+    var previous = double.negativeInfinity;
+    while (game.elapsedTime < 250) {
+      game.update(.05);
+      final newPowerUps = game.collectibles.where(
+        (item) => item.powerUp != null && seen.add(item),
+      );
+      for (final item in newPowerUps) {
+        expect(game.elapsedTime - previous, greaterThanOrEqualTo(9.95));
+        previous = game.elapsedTime;
+        kinds.add(item.powerUp!);
+        final obstacles = game.trackSections.expand((s) => s.obstacles);
+        expect(obstacles.any((o) => o.hitbox.overlaps(item.hitbox)), isFalse);
+      }
+    }
+    expect(kinds, PowerUpKind.values.toSet());
+  });
+
+  test('magnet refreshes alongside a non-stacking shield', () async {
+    final rolls = AdjustableRandom();
+    final config = await tune({
+      'maximumSpeed': 8,
+      'powerUpChance': 1,
+      'powerUpCooldownSeconds': 1,
+      'collectibleMinInterval': 1.5,
+      'collectibleMaxInterval': 1.5,
+      'collectibleMaxCount': 1,
+      'obstacleMinExtraGapSeconds': 8,
+      'obstacleMaxExtraGapSeconds': 8,
+    });
+    final game = SharifRushGame(
+      config,
+      random: const FixedRandom(0),
+      collectibleRandom: rolls,
+    );
+    addTearDown(game.onDispose);
+    game.swipeRight();
+    game.update(3.1);
+    rolls.roll = .8;
+    game.update(2);
+    expect(game.display.value.shieldActive, isTrue);
+    expect(game.display.value.magnetRemaining, 0);
+    game.update(1.4);
+    expect(game.display.value.magnetRemaining, closeTo(7.95625, 1e-8));
+    game.update(1.5);
+    expect(game.display.value.magnetRemaining, closeTo(7.95625, 1e-8));
+    expect(game.display.value.shieldActive, isTrue);
+    game.update(.9);
+    expect(game.display.value.shieldActive, isFalse);
+    expect(game.display.value.remainingLives, 3);
+    expect(game.display.value.magnetRemaining, greaterThan(0));
+    expect(game.display.value.collectedCoins, 0);
+
+    final restarted = SharifRushGame(config);
+    addTearDown(restarted.onDispose);
+    expect(restarted.display.value.magnetRemaining, 0);
+    expect(restarted.display.value.shieldActive, isFalse);
+  });
+
+  test('a shield collected while invulnerable stays available', () async {
+    final game = await courseWithPickup(
+      front: 39.57,
+      lives: 2,
+      powerUpChance: 1,
+    );
+    addTearDown(game.onDispose);
+    game.swipeRight();
+    game.update(4.95 - game.elapsedTime);
+    expect(game.invulnerabilityRemaining, greaterThan(0));
+    expect(game.display.value.shieldActive, isTrue);
+    expect(game.display.value.remainingLives, 1);
+  });
+
+  test(
+    'a second obstacle cannot consume a shield during invulnerability',
+    () async {
+      final game = SharifRushGame(
+        await tune({
+          'maximumSpeed': 8,
+          'powerUpChance': 1,
+          'shieldChance': 1,
+          'collectibleLeadSeconds': .1,
+          'collectibleMinInterval': 1.5,
+          'collectibleMaxInterval': 1.5,
+          'collectibleMaxCount': 1,
+          'obstacleMinExtraGapSeconds': .15,
+          'obstacleMaxExtraGapSeconds': .15,
+        }),
+        random: const FixedRandom(0),
+        collectibleRandom: const FixedRandom(.2, last: true),
+      );
+      addTearDown(game.onDispose);
+      game.swipeRight();
+      game.update(1.7);
+      expect(game.display.value.remainingLives, 2);
+      expect(game.display.value.shieldActive, isTrue);
+      game.update(.7);
+      expect(game.invulnerabilityRemaining, greaterThan(0));
+      expect(game.display.value.shieldActive, isTrue);
+      game.update(1.3);
+      expect(game.display.value.shieldActive, isFalse);
+      expect(game.display.value.remainingLives, 2);
+    },
+  );
+
   test('an item increases run coins and score only once', () {
     final game = SharifRushGame(
       configuration,
@@ -33,7 +198,7 @@ void main() {
     final arrival = timeAtDistance(item.hitbox.top - .35);
     game.update(arrival - game.elapsedTime + .01);
 
-    final coins = item.definition.coinValue;
+    final coins = item.definition!.coinValue;
     expect(game.display.value.collectedCoins, coins);
     expect(game.display.value.score, game.distance.floor() + 2 * coins);
     expect(game.collectibles, isNot(contains(item)));
@@ -45,7 +210,7 @@ void main() {
   test(
     'seeded groups respect active time, placement and type weights',
     () async {
-      final config = await tune({'initialLives': 1000});
+      final config = await tune({'initialLives': 1000, 'powerUpChance': 0});
       final game = SharifRushGame(
         config,
         random: Random(17),
@@ -86,7 +251,7 @@ void main() {
           expect(item.hitbox.center.dx, closeTo(lane, 1e-9));
           groupLanes.add(lane);
           frequencies.update(
-            item.definition.id,
+            item.definition!.id,
             (count) => count + 1,
             ifAbsent: () => 1,
           );
@@ -126,8 +291,8 @@ void main() {
       final game = await courseWithPickup(front: 37.75, roll: item.roll);
       addTearDown(game.onDispose);
       final placement = game.collectibles.single;
-      expect(placement.definition.id, item.id);
-      expect(placement.definition.spawnWeight, item.weight);
+      expect(placement.definition!.id, item.id);
+      expect(placement.definition!.spawnWeight, item.weight);
       game.swipeRight();
       game.update(4.74 - game.elapsedTime);
       expect(game.display.value.collectedCoins, item.coins);
@@ -215,11 +380,14 @@ Future<SharifRushGame> courseWithPickup({
   required double front,
   double roll = .2,
   int lives = 1,
+  double powerUpChance = 0,
 }) async {
   final interval = front / 8 - 2;
   final config = await tune({
     'maximumSpeed': 8,
     'initialLives': lives,
+    'powerUpChance': powerUpChance,
+    'shieldChance': 1,
     'obstacleMinExtraGapSeconds': 4,
     'obstacleMaxExtraGapSeconds': 4,
     'collectibleMinInterval': interval,
@@ -251,6 +419,19 @@ class FixedRandom implements Random {
 
   @override
   int nextInt(int max) => last ? max - 1 : 0;
+}
+
+class AdjustableRandom implements Random {
+  double roll = .2;
+
+  @override
+  double nextDouble() => roll;
+
+  @override
+  int nextInt(int max) => max - 1;
+
+  @override
+  bool nextBool() => true;
 }
 
 double timeAtDistance(double distance) =>

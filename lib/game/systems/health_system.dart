@@ -13,14 +13,14 @@ class HealthSystem {
 
   double? damageTime(TrackContact<Obstacle> contact) {
     final time = math.max(contact.enter, _invulnerableUntil);
-    return time <= contact.exit && !contact.object.hasDamagedRunner
+    return time <= contact.exit && !contact.object.hasResolvedImpact
         ? time
         : null;
   }
 
-  void damage(Obstacle obstacle, double time) {
-    obstacle.hasDamagedRunner = true;
-    _run.remainingLives--;
+  void applyImpact(Obstacle obstacle, double time, {required bool shielded}) {
+    obstacle.hasResolvedImpact = true;
+    if (!shielded) _run.remainingLives--;
     _invulnerableUntil = time + _invulnerabilitySeconds;
   }
 

@@ -12,14 +12,16 @@ class Collectible extends Component with HasGameReference<FlameGame> {
   final CollectiblePlacement placement;
   final TrackProjection _projection;
   double runnerDistance = 0;
+  double attractionProgress = 0;
+  double targetLane = 0;
   Sprite? _sprite;
 
-  int get coinValue => placement.definition.coinValue;
+  int get coinValue => placement.definition?.coinValue ?? 0;
 
   @override
   Future<void> onLoad() async {
-    final asset = placement.definition.sprite;
-    if (asset != 'assets/images/placeholder.png') {
+    final asset = placement.definition?.sprite;
+    if (asset != null && asset != 'assets/images/placeholder.png') {
       _sprite = await game.loadSprite(asset.substring('assets/images/'.length));
     }
   }
@@ -27,15 +29,22 @@ class Collectible extends Component with HasGameReference<FlameGame> {
   @override
   void render(Canvas canvas) {
     final center = placement.hitbox.center;
-    final point = _projection.project(center.dx, center.dy - runnerDistance);
-    final color = switch (placement.definition.id) {
-      'lecture-notes' => const Color(0xFFFFD16C),
-      'book' => const Color(0xFF8EE6C6),
-      'coffee' => const Color(0xFFFFA276),
-      'mobile-phone' => const Color(0xFF9CD9FF),
-      'laptop' => const Color(0xFFC9BAFF),
-      'student-id' => const Color(0xFFFF9DC4),
-      _ => const Color(0xFFFFD16C),
+    final point = _projection.project(
+      lerpDouble(center.dx, targetLane, attractionProgress)!,
+      (center.dy - runnerDistance) * (1 - attractionProgress),
+    );
+    final color = switch (placement.powerUp) {
+      PowerUpKind.shield => const Color(0xFF61CBFF),
+      PowerUpKind.magnet => const Color(0xFFFF6884),
+      null => switch (placement.definition?.id) {
+        'lecture-notes' => const Color(0xFFFFD16C),
+        'book' => const Color(0xFF8EE6C6),
+        'coffee' => const Color(0xFFFFA276),
+        'mobile-phone' => const Color(0xFF9CD9FF),
+        'laptop' => const Color(0xFFC9BAFF),
+        'student-id' => const Color(0xFFFF9DC4),
+        _ => const Color(0xFFFFD16C),
+      },
     };
     final paint = Paint()..color = const Color(0x550D2130);
     canvas.save();

@@ -32,6 +32,7 @@ class SpawnSystem {
   double _previousEnd = -runnerHalfLength;
   int _previousSafeLane = 0;
   double _previousCollectibleEnd = 0;
+  double _nextPowerUpTime = 0;
   late double _nextCollectibleTime = _collectibleInterval();
 
   double get nextCollectibleTime => _nextCollectibleTime;
@@ -100,6 +101,7 @@ class SpawnSystem {
       ),
       _previousCollectibleEnd + tuning.collectibleMinSpacing,
     );
+    final groupTime = nextCollectibleTime;
     _nextCollectibleTime += _collectibleInterval();
 
     final fronts = [start];
@@ -134,16 +136,32 @@ class SpawnSystem {
     final trailLane = trailLanes.isNotEmpty && _collectibleRandom.nextBool()
         ? _chooseLane(trailLanes)
         : null;
-    return [
+    final group = <CollectiblePlacement>[
       for (var index = 0; index < count; index++)
         (
           definition: _chooseCollectible(),
+          powerUp: null,
           hitbox: _pickupBox(
             trailLane ?? _chooseLane(slots[index]),
             fronts[index],
           ),
         ),
     ];
+    if (groupTime >= _nextPowerUpTime &&
+        tuning.powerUpChance > 0 &&
+        _collectibleRandom.nextDouble() < tuning.powerUpChance) {
+      final kind = _collectibleRandom.nextDouble() < tuning.shieldChance
+          ? PowerUpKind.shield
+          : PowerUpKind.magnet;
+      final slot = _collectibleRandom.nextInt(group.length);
+      group[slot] = (
+        definition: null,
+        powerUp: kind,
+        hitbox: group[slot].hitbox,
+      );
+      _nextPowerUpTime = groupTime + tuning.powerUpCooldownSeconds;
+    }
+    return group;
   }
 
   Rect _pickupBox(int lane, double front) => Rect.fromLTWH(

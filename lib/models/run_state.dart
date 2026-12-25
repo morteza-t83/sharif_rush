@@ -1,3 +1,5 @@
+enum PickupFeedback { shieldActivated, shieldConsumed, magnetActivated, coins }
+
 class RunState {
   RunState({required this.remainingLives, required this.coinScoreMultiplier});
 
@@ -7,11 +9,20 @@ class RunState {
   int remainingLives;
   double invulnerabilityRemaining = 0;
   int collectedCoins = 0;
+  bool shieldActive = false;
+  double magnetRemaining = 0;
 
   int get score => distance.floor() + collectedCoins * coinScoreMultiplier;
 }
 
-typedef RunDisplay = ({int score, int remainingLives, int collectedCoins});
+typedef RunDisplay = ({
+  int score,
+  int remainingLives,
+  int collectedCoins,
+  bool shieldActive,
+  double magnetRemaining,
+  PickupFeedback? pickupFeedback,
+});
 
 /// One immutable snapshot per run. Retries reuse the same result instance.
 final class RunResult {
