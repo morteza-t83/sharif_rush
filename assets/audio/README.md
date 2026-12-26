@@ -1,12 +1,12 @@
 # Gameplay audio
 
-The game uses bundled offline audio. Add these playback files to this directory before packaging a release.
+Sharif Rush bundles these recordings for offline playback.
 
-| File | Cue |
-| --- | --- |
-| `campus-loop.ogg` | Looping instrumental for active runs |
-| `collection.wav` | Coin-bearing item pickup |
-| `damage.wav` | Loss of a life |
-| `power-up.wav` | Shield or magnet activation and shield consumption |
+| File | Gameplay cue | Source and edit |
+| --- | --- | --- |
+| `campus-loop.ogg` | Instrumental background music | OpenAI Sound campus instrumental, with a short crossfade at the loop seam |
+| `collection.wav` | Coin-bearing item pickup | OpenAI Sound effects take, trimmed and equalized |
+| `damage.wav` | Loss of a life | OpenAI Sound effects take, pitched down and low-pass filtered |
+| `power-up.wav` | Shield or magnet activation and shield consumption | OpenAI Sound effects take, reversed and pitched up |
 
-Original takes were generated with OpenAI Sound for this issue. The source transfer failed, so this revision contains no audio recordings or third-party audio assets.
+The effects take contained one usable cue. The three game effects are distinct edits of that cue. Both takes were generated for this project. The recordings are OpenAI Sound output under the applicable [OpenAI Terms of Use](https://openai.com/policies/terms-of-use/). The bundle uses no third-party recordings.
