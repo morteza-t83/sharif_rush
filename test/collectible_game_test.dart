@@ -65,7 +65,10 @@ void main() {
     );
     addTearDown(game.onDispose);
     final sounds = <RunSound>[];
-    game.onSound = sounds.add;
+    game.onFrameSounds = (frame, {required endsRun}) {
+      expect(endsRun, isTrue);
+      sounds.addAll(frame);
+    };
     game.swipeRight();
     game.update(8);
     expect(game.isGameOver, isTrue);
@@ -112,7 +115,10 @@ void main() {
     addTearDown(game.onDispose);
     game.update(4.71 - game.elapsedTime);
     final sounds = <RunSound>[];
-    game.onSound = sounds.add;
+    game.onFrameSounds = (frame, {required endsRun}) {
+      expect(endsRun, isFalse);
+      sounds.addAll(frame);
+    };
     game.swipeRight();
     game.update(.0901);
     expect(game.display.value.remainingLives, 1);
@@ -187,6 +193,48 @@ void main() {
     }
     expect(kinds, PowerUpKind.values.toSet());
   });
+
+  test('a one-slot group can consist of a single power-up', () async {
+    final game = SharifRushGame(
+      await tune({
+        'collectibleMinInterval': 1.5,
+        'collectibleMaxInterval': 1.5,
+        'collectibleMinCount': 1,
+        'collectibleMaxCount': 1,
+        'powerUpChance': 1,
+        'shieldChance': 1,
+      }),
+      random: Random(17),
+      collectibleRandom: Random(11),
+    );
+    addTearDown(game.onDispose);
+    game.update(1.5);
+    expect(game.collectibles.single.powerUp, PowerUpKind.shield);
+  });
+
+  test(
+    'a short pickup lead leaves front clearance at group activation',
+    () async {
+      final game = SharifRushGame(
+        await tune({
+          'collectibleMinInterval': 1.5,
+          'collectibleMaxInterval': 1.5,
+          'collectibleMinCount': 1,
+          'collectibleMaxCount': 1,
+          'collectibleLeadSeconds': .01,
+          'powerUpChance': 0,
+        }),
+        random: Random(17),
+        collectibleRandom: Random(11),
+      );
+      addTearDown(game.onDispose);
+      game.update(1.5);
+      expect(
+        game.collectibles.single.hitbox.top,
+        greaterThan(game.distance + runnerHalfLength),
+      );
+    },
+  );
 
   test('magnet refreshes alongside a non-stacking shield', () async {
     final rolls = AdjustableRandom();
@@ -528,8 +576,6 @@ void main() {
     );
     addTearDown(game.onDispose);
     final item = game.collectibles.single;
-    // The safe-lane pickup and adjacent crate overlap the runner's swept
-    // footprint when both rows enter at the same longitudinal time.
     game.update(4.71 - game.elapsedTime);
     game.swipeRight();
     game.update(.5);
@@ -633,8 +679,6 @@ Future<SharifRushGame> courseWithPickup({
     'collectibleMaxInterval': interval,
     'collectibleMaxCount': 1,
   });
-  // This course reserves the middle lane and places a crate at 38.75 m in
-  // the right lane. The fixture can present both kinds of object in one row.
   final game = SharifRushGame(
     missions == null
         ? config

@@ -16,7 +16,6 @@ enum CampusLandmark {
   final int side;
 }
 
-/// Original illustrations based on Sharif's buildings and campus wayfinding.
 class CampusArchitecture {
   static const _blue = Color(0xFF245B7B);
   static const _glass = Color(0xFF548EA3);
@@ -57,12 +56,10 @@ class CampusArchitecture {
   }
 
   void drawGate(Canvas canvas, double time) {
-    // The pole and tricolor are behind the entrance's blue nameboard.
     const pole = 1.28;
     _block(canvas, pole - .026, -2.63, pole + .026, .03, _shadow);
     final wave = (time % 2 - 1).abs() * .23;
     drawIranFlag(canvas, const Offset(pole, -2.59), .96, wave);
-    // The low rectangular blue nameboard and metal entrance identify Azadi St.
     const wall = Color(0xFFAA8C73);
     _block(canvas, -2.02, -.43, -.79, .02, wall);
     _block(canvas, .79, -.43, 2.02, .02, wall);
@@ -181,7 +178,6 @@ class CampusArchitecture {
   }
 
   void _lectureHalls(Canvas canvas) {
-    // A stylized row of lecture rooms and covered entries.
     _block(canvas, -1.73, -.81, 1.73, -.08, const Color(0xFFBE8468));
     for (var bay = -1; bay <= 1; bay++) {
       final x = bay * 1.08;

@@ -29,7 +29,7 @@ The project will implement all mandatory requirements in the assignment. A selec
 - Provide independent on/off controls for background music and sound effects.
 - Persist both preferences in the local player profile.
 - Play one continuous background music loop across app screens while the app is in the foreground and music is enabled. Suspend it when the app is inactive or backgrounded and resume from the same position when allowed.
-- Pause gameplay sound effects with the run. Resume them only on manual gameplay resume, and stop them when the run ends.
+- Pause gameplay sound effects with the run. Resume them only on manual gameplay resume, and stop earlier effects when the run ends. Play cues for contacts credited in the terminal frame as game-over feedback.
 - Provide immediate pickup feedback with overlapping effects within a bounded number of playback voices.
 - Separate volume sliders are outside the initial scope.
 
@@ -168,13 +168,15 @@ Restart creates a fresh run, and the pause or game-over UI offers return to the 
 - Increase forward speed linearly using elapsed active gameplay time, limited by a maximum speed.
 - Initial formula: `Speed(t) = min(8 + 0.1 * t, 20)` in logical meters per second, where `t` is elapsed active gameplay seconds.
 - Initial speed is 8 m/s, acceleration is 0.1 m/s², and maximum speed is 20 m/s, reached after 120 seconds.
+- Ramp obstacle row cadence and the probability of longer barriers from 30 to 210 active seconds, independently of the speed cap. Late rows should arrive more often and occupy lanes for more active time than the opening rows.
+- Extend the obstacle preview as speed rises. Keep that extension separate from the logical collision horizon and the pickup clock.
 - These parameters may be tuned after gameplay testing.
 
 ### Fair obstacle spawning
 
 - Generate track sections incrementally, choosing a random safe lane before placing obstacles in each section.
-- Keep that lane clear throughout the section. Randomize obstacle count, type, and occupied lanes. Align obstacles in each section at the front of a single row whose position is randomized within the section.
-- Randomize section spacing above the minimum safe gap. The minimum usable gap accounts for obstacle clearance, forward speed, a 0.6-second reaction allowance, and the time needed to reach the next safe lane (up to 0.4 seconds initially).
+- Keep that lane clear throughout the section. Randomize obstacle count, type, and occupied lanes. Align obstacles in each section at the front of a single row. Randomize row placement within opening sections and jitter the target cadence during progression.
+- The minimum usable gap accounts for rear clearance of the longest obstacle, forward speed, a 0.6-second reaction allowance, the required lane travel, and a minimum extra gap. In the cadence phase, keep the reserved path and provide a reachable exit from each previously open lane.
 - Preserve a traversable route as forward speed increases. Construct each section to satisfy these constraints without backtracking or retrying invalid layouts.
 - Coin-bearing collectibles and power-ups must not overlap obstacles.
 - More difficult valid section configurations may become more frequent as the run progresses.
@@ -192,7 +194,7 @@ Restart creates a fresh run, and the pause or game-over UI offers return to the 
 
 ### Power-up spawning
 
-- Each collectible group is an opportunity to spawn a power-up with an initial probability of 10%.
+- Each collectible group is an opportunity to spawn a power-up with an initial probability of 10%. A power-up occupies one of the group's 1–4 pickup slots.
 - Choose shield or magnet with equal probability when spawning a power-up.
 - Enforce an initial minimum of ten active gameplay seconds between power-up spawns.
 - Spawn probability and minimum interval may be tuned after gameplay testing.

@@ -21,6 +21,12 @@ class RecordingAudio implements RunAudio {
   void pause() => transitions.add('pause');
 
   @override
+  void finishRun(List<RunSound> sounds) {
+    transitions.add('finish');
+    this.sounds.addAll(sounds);
+  }
+
+  @override
   void reset() => transitions.add('reset');
 
   @override

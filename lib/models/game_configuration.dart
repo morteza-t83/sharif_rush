@@ -61,6 +61,13 @@ class GameplayTuning {
     required this.reactionSeconds,
     required this.obstacleMinExtraGapSeconds,
     required this.obstacleMaxExtraGapSeconds,
+    required this.obstacleProgressionStartSeconds,
+    required this.obstacleProgressionEndSeconds,
+    required this.obstacleStartingCadenceSeconds,
+    required this.obstacleLateCadenceSeconds,
+    required this.obstacleCadenceJitterSeconds,
+    required this.obstacleLateBarrierChance,
+    required this.obstacleBarrierLength,
     required this.collectibleMinInterval,
     required this.collectibleMaxInterval,
     required this.collectibleMinCount,
@@ -85,6 +92,13 @@ class GameplayTuning {
   final double reactionSeconds;
   final double obstacleMinExtraGapSeconds;
   final double obstacleMaxExtraGapSeconds;
+  final double obstacleProgressionStartSeconds;
+  final double obstacleProgressionEndSeconds;
+  final double obstacleStartingCadenceSeconds;
+  final double obstacleLateCadenceSeconds;
+  final double obstacleCadenceJitterSeconds;
+  final double obstacleLateBarrierChance;
+  final double obstacleBarrierLength;
   final double collectibleMinInterval;
   final double collectibleMaxInterval;
   final int collectibleMinCount;

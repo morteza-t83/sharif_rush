@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -6,9 +8,11 @@ import '../features/menu/main_menu.dart';
 import '../features/shop/shop_screen.dart';
 import '../game/sharif_rush_game.dart';
 import '../models/game_configuration.dart';
+import '../services/profile_store.dart';
 import '../services/run_audio.dart';
 import 'bootstrap.dart';
 import 'run_screen.dart';
+import 'startup_screen.dart';
 
 class SharifRushApp extends StatefulWidget {
   const SharifRushApp({
@@ -16,11 +20,13 @@ class SharifRushApp extends StatefulWidget {
     this.data,
     this.createGame = SharifRushGame.new,
     this.createAudio = FlameRunAudio.new,
+    this.loadData = loadAppData,
   });
 
   final AppData? data;
   final RunAudio Function() createAudio;
   final SharifRushGame Function(GameConfiguration) createGame;
+  final Future<AppData> Function({bool recoverProfile}) loadData;
 
   @override
   State<SharifRushApp> createState() => _SharifRushAppState();
@@ -33,24 +39,61 @@ class _SharifRushAppState extends State<SharifRushApp>
   static const _leaderboardRoute = '/leaderboard';
 
   late final RunAudio _audio;
+  AppData? _loadedData;
+  Object? _loadError;
+  bool _isLoading = false;
   bool _musicPlaying = false;
+
+  AppData? get _appData => widget.data ?? _loadedData;
 
   @override
   void initState() {
     super.initState();
     _audio = widget.createAudio();
     WidgetsBinding.instance.addObserver(this);
-    widget.data?.profile.addListener(_syncAudio);
+    _appData?.profile.addListener(_syncAudio);
     _syncAudio();
+    if (_appData == null) unawaited(_load());
   }
 
   @override
   void didUpdateWidget(SharifRushApp oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.data?.profile == widget.data?.profile) return;
-    oldWidget.data?.profile.removeListener(_syncAudio);
-    widget.data?.profile.addListener(_syncAudio);
-    _syncAudio();
+    final oldProfile = (oldWidget.data ?? _loadedData)?.profile;
+    final profile = _appData?.profile;
+    if (oldProfile != profile) {
+      oldProfile?.removeListener(_syncAudio);
+      profile?.addListener(_syncAudio);
+      _syncAudio();
+    }
+    if (_appData == null && _loadError == null) unawaited(_load());
+  }
+
+  Future<void> _load({bool recoverProfile = false}) async {
+    if (_isLoading) return;
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+    try {
+      final data = await widget.loadData(recoverProfile: recoverProfile);
+      if (!mounted) {
+        disposeAppData(data);
+        return;
+      }
+      setState(() => _loadedData = data);
+      if (widget.data == null) {
+        data.profile.addListener(_syncAudio);
+        _syncAudio();
+      }
+    } catch (error, stack) {
+      if (error is! UnreadablePlayerProfile) {
+        debugPrint('Game startup failed: $error\n$stack');
+      }
+      if (mounted) setState(() => _loadError = error);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -60,7 +103,7 @@ class _SharifRushAppState extends State<SharifRushApp>
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     final foreground =
         lifecycle == null || lifecycle == AppLifecycleState.resumed;
-    final profile = widget.data?.profile.profile;
+    final profile = _appData?.profile.profile;
     final playing = foreground && (profile?.musicEnabled ?? false);
     if (foreground && (profile?.soundEffectsEnabled ?? false)) {
       _audio.prepareEffects();
@@ -72,15 +115,16 @@ class _SharifRushAppState extends State<SharifRushApp>
 
   @override
   void dispose() {
-    widget.data?.profile.removeListener(_syncAudio);
+    _appData?.profile.removeListener(_syncAudio);
     WidgetsBinding.instance.removeObserver(this);
     _audio.dispose();
+    if (_loadedData case final data?) disposeAppData(data);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final appData = widget.data;
+    final appData = _appData;
     return MaterialApp(
       title: 'دوندگی شریف',
       debugShowCheckedModeBanner: false,
@@ -92,10 +136,11 @@ class _SharifRushAppState extends State<SharifRushApp>
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF176B58)),
       ),
       home: appData == null
-          ? const Scaffold(
-              body: SafeArea(
-                child: Center(child: Text('بارگذاری بازی انجام نشد.')),
-              ),
+          ? StartupScreen(
+              isLoading: _isLoading,
+              unreadableProfile: _loadError is UnreadablePlayerProfile,
+              onRetry: _load,
+              onRecover: () => _load(recoverProfile: true),
             )
           : MainMenu(
               profile: appData.profile,

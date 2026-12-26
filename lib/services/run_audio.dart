@@ -5,8 +5,6 @@ import 'package:flutter/foundation.dart';
 
 import '../models/run_state.dart';
 
-// AudioPlayer defaults to requesting Android audio focus per player. Losing
-// that focus pauses a voice without completing it, so all game players mix.
 final _mixingContext = AudioContextConfig(
   focus: AudioContextConfigFocus.mixWithOthers,
 ).build();
@@ -16,6 +14,7 @@ abstract interface class RunAudio {
   void prepareEffects();
   void start({required bool soundEffectsEnabled});
   void pause();
+  void finishRun(List<RunSound> sounds);
   void reset();
   void play(RunSound sound);
   void dispose();
@@ -39,6 +38,7 @@ class FlameRunAudio implements RunAudio {
   bool _musicEnabled = false;
   bool _musicPrepared = false;
   bool _effectsEnabled = false;
+  int _runGeneration = 0;
 
   static AudioPlayer _newPlayer() => AudioPlayer()
     ..audioCache = FlameAudio.audioCache
@@ -73,13 +73,9 @@ class FlameRunAudio implements RunAudio {
   void prepareEffects() {
     if (_voices.isNotEmpty) return;
     for (final entry in _effectFiles.entries) {
-      // A dense group and magnet attraction can overlap. Reserve eight
-      // collection voices and keep damage/power-up capacity independent.
       final voiceCount = entry.key == RunSound.collection ? 8 : 2;
       final voices = _voices[entry.key] = [];
       for (var index = 0; index < voiceCount; index++) {
-        // Load the asset into Flame's shared cache before the other voices
-        // open the same file.
         voices.add(
           _EffectVoice(
             _createPlayer(),
@@ -98,6 +94,7 @@ class FlameRunAudio implements RunAudio {
       return;
     }
 
+    _runGeneration++;
     _effectsEnabled = true;
     prepareEffects();
     for (final voice in _voices.values.expand((voices) => voices)) {
@@ -107,6 +104,7 @@ class FlameRunAudio implements RunAudio {
 
   @override
   void pause() {
+    _runGeneration++;
     _effectsEnabled = false;
     for (final voice in _voices.values.expand((voices) => voices)) {
       voice.pause();
@@ -114,16 +112,35 @@ class FlameRunAudio implements RunAudio {
   }
 
   @override
-  void reset() {
+  void finishRun(List<RunSound> sounds) {
+    final playEnding = _effectsEnabled;
+    final stopped = _stopRunEffects();
+    final generation = _runGeneration;
+    if (!playEnding) return;
+    unawaited(
+      stopped.then((_) {
+        if (generation == _runGeneration) sounds.forEach(_play);
+      }),
+    );
+  }
+
+  @override
+  void reset() => unawaited(_stopRunEffects());
+
+  Future<void> _stopRunEffects() async {
+    _runGeneration++;
     _effectsEnabled = false;
-    for (final voice in _voices.values.expand((voices) => voices)) {
-      voice.reset();
-    }
+    await Future.wait(
+      _voices.values.expand((voices) => voices).map((voice) => voice.reset()),
+    );
   }
 
   @override
   void play(RunSound sound) {
-    if (!_effectsEnabled) return;
+    if (_effectsEnabled) _play(sound);
+  }
+
+  void _play(RunSound sound) {
     final voices = _voices[sound]!;
     final available = voices.indexWhere((voice) => voice.tryPlay());
     if (available >= 0) voices.add(voices.removeAt(available));
@@ -131,6 +148,7 @@ class FlameRunAudio implements RunAudio {
 
   @override
   void dispose() {
+    _runGeneration++;
     setMusicEnabled(false);
     unawaited(
       _musicCommand
@@ -207,10 +225,10 @@ class _EffectVoice {
     }
   }
 
-  void reset() {
+  Future<void> reset() {
     _generation++;
     _paused = false;
-    if (!_reserved || _resetting) return;
+    if (!_reserved || _resetting) return _command;
     _resetting = true;
     _enqueue(() async {
       try {
@@ -220,6 +238,7 @@ class _EffectVoice {
         _reserved = false;
       }
     });
+    return _command;
   }
 
   void dispose() {
@@ -230,8 +249,6 @@ class _EffectVoice {
     });
   }
 
-  // Commands only serialize a single voice's setup and lifecycle. A new
-  // effect never waits for a previous effect to finish.
   void _enqueue(Future<void> Function() action) {
     _command = _command.then((_) => action()).catchError(_reportAudioFailure);
     unawaited(_command);

@@ -5,6 +5,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sharif_rush/game/sharif_rush_game.dart';
+import 'package:sharif_rush/game/track/track_section.dart';
 import 'package:sharif_rush/models/game_configuration.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
 
@@ -329,7 +330,7 @@ void main() {
     }
 
     expect(obstacleCounts, {1, 2});
-    expect(obstacleKinds, hasLength(3));
+    expect(obstacleKinds, ObstacleKind.values.toSet());
     expect(gapTimes, hasLength(greaterThan(10)));
     expect(game.trackSections, isNot(contains(first)));
     expect(game.forwardSpeed, 20);
@@ -338,6 +339,139 @@ void main() {
       game.display.value.score,
       1880 + 2 * game.display.value.collectedCoins,
     );
+  });
+
+  test('late rows arrive more often and occupy lanes longer without closing safe routes', () {
+    var openingRows = 0;
+    var lateRows = 0;
+    var openingLaneSeconds = 0.0;
+    var lateLaneSeconds = 0.0;
+    final tuning = configuration.gameplay;
+    for (final seed in [2, 7, 17, 29, 61, 93]) {
+      final game = SharifRushGame(
+        configuration,
+        random: Random(seed),
+        collectibleRandom: Random(seed + 500),
+      );
+      addTearDown(game.onDispose);
+      var previousOpenLanes = [0];
+      while (game.elapsedTime < 720 - 1e-8) {
+        final row = game.trackSections.firstWhere(
+          (row) => row.end + runnerHalfLength > game.distance + 1e-8,
+        );
+        final enter = timeAtDistance(
+          row.obstacles.first.hitbox.top - runnerHalfLength,
+        );
+        if (enter >= 720) {
+          game.update(720 - game.elapsedTime);
+          break;
+        }
+        final rowLaneSeconds = row.obstacles.fold(0.0, (total, obstacle) {
+          final exit = timeAtDistance(
+            obstacle.hitbox.bottom + runnerHalfLength,
+          );
+          return total + exit - enter;
+        });
+        if (enter < 30) {
+          openingRows++;
+          openingLaneSeconds += rowLaneSeconds;
+        } else if (enter >= 690) {
+          lateRows++;
+          lateLaneSeconds += rowLaneSeconds;
+        }
+        final blocked = row.obstacles
+            .map((obstacle) => obstacle.hitbox.center.dx.round())
+            .toSet();
+        final openLanes = [
+          -1,
+          0,
+          1,
+        ].where((lane) => !blocked.contains(lane)).toList();
+        expect(openLanes, contains(row.safeLane));
+        if (enter >= 210) {
+          for (final previousLane in previousOpenLanes) {
+            final lanesToExit = openLanes
+                .map((lane) => (lane - previousLane).abs())
+                .reduce(min);
+            expect(
+              enter - game.elapsedTime + 1e-8,
+              greaterThanOrEqualTo(
+                tuning.reactionSeconds + lanesToExit * tuning.laneChangeSeconds,
+              ),
+            );
+          }
+        }
+        game.update(tuning.reactionSeconds);
+        steerTo(game, row.safeLane);
+        final clear = min(
+          720.0,
+          timeAtDistance(row.end + runnerHalfLength) + 1e-8,
+        );
+        game.update(clear - game.elapsedTime);
+        expect(game.display.value.remainingLives, tuning.initialLives);
+        expect(game.invulnerabilityRemaining, 0);
+        previousOpenLanes = openLanes;
+      }
+      expect(game.elapsedTime, closeTo(720, 1e-8));
+    }
+    expect(lateRows, greaterThan(openingRows * 1.25));
+    expect(lateLaneSeconds, greaterThan(openingLaneSeconds * 1.1));
+  });
+
+  test('a campus barrier still damages the runner after a short obstacle would clear', () async {
+    const path = 'assets/config/gameplay.json';
+    final source = await rootBundle.loadString(path);
+    final tuned = await loadConfiguration(
+      ChangedBundle(
+        path,
+        source
+            .replaceFirst('"maximumSpeed": 20', '"maximumSpeed": 8')
+            .replaceFirst(
+              '"obstacleProgressionStartSeconds": 30',
+              '"obstacleProgressionStartSeconds": 0.1',
+            )
+            .replaceFirst(
+              '"obstacleProgressionEndSeconds": 210',
+              '"obstacleProgressionEndSeconds": 0.2',
+            )
+            .replaceFirst(
+              '"obstacleLateBarrierChance": 0.7',
+              '"obstacleLateBarrierChance": 1',
+            )
+            .replaceFirst('"powerUpChance": 0.1', '"powerUpChance": 0'),
+      ),
+    );
+    final game = SharifRushGame(
+      tuned,
+      random: Random(17),
+      collectibleRandom: Random(7),
+    );
+    addTearDown(game.onDispose);
+    final opening = game.trackSections.first;
+    steerTo(game, opening.safeLane);
+    game.update((opening.end + runnerHalfLength) / 8 + 1e-8);
+    final row = game.trackSections.firstWhere((row) => row.start > opening.end);
+    final barrier = row.obstacles.first;
+    expect(barrier.kind, ObstacleKind.campusBarrier);
+    final blocked = row.obstacles
+        .map((obstacle) => obstacle.hitbox.center.dx.round())
+        .toSet();
+    final barrierLane = barrier.hitbox.center.dx.round();
+    final adjacentOpenLane = [-1, 0, 1].firstWhere(
+      (lane) => (barrierLane - lane).abs() == 1 && !blocked.contains(lane),
+      orElse: () => row.safeLane,
+    );
+    final chosenBarrier = row.obstacles.firstWhere(
+      (candidate) =>
+          (candidate.hitbox.center.dx.round() - adjacentOpenLane).abs() == 1,
+    );
+    steerTo(game, adjacentOpenLane);
+    final shortObstacleClear = (row.start + 1.4 + runnerHalfLength) / 8;
+    game.update(shortObstacleClear + .01 - game.elapsedTime);
+    expect(game.display.value.remainingLives, 3);
+    steerTo(game, chosenBarrier.hitbox.center.dx.round());
+    game.update(.16);
+    expect(game.display.value.remainingLives, 2);
   });
 
   test(

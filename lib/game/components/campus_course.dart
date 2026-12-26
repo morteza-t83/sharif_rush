@@ -62,9 +62,11 @@ class CampusCourse extends Component {
     _surface(canvas, -1.56, 1.56, const Color(0xFFFFDFB1));
     _surface(canvas, -1.46, 1.46, const Color(0xFF465B68));
 
-    // The dash widths, curbs and tree roots share the object's projection.
     for (
-      var depth = TrackProjection.farDepth - distance % _stripeSpacing;
+      var depth =
+          projection.obstacleFarDepth -
+          (distance + projection.obstacleFarDepth - TrackProjection.farDepth) %
+              _stripeSpacing;
       depth >= TrackProjection.nearDepth;
       depth -= _stripeSpacing
     ) {
@@ -77,7 +79,7 @@ class CampusCourse extends Component {
           _paint
             ..strokeWidth = near.scale * .038
             ..color = const Color(0xFFFFF1D1)
-                .withValues(alpha: .78 * projection.distantOpacity(depth)),
+                .withValues(alpha: .78 * projection.obstacleOpacity(depth)),
         );
       }
     }
@@ -138,13 +140,12 @@ class CampusCourse extends Component {
       final front = section.obstacles.first.hitbox.top - distance;
       if (front < TrackProjection.nearDepth) continue;
       final width = projection.project(0, front).scale;
-      // The physical row reads as one marking, with an open route highlighted.
       canvas.drawLine(
         projection.project(-1.44, front).position,
         projection.project(1.44, front).position,
         _paint
           ..color = const Color(0xFF687777)
-              .withValues(alpha: projection.distantOpacity(front))
+              .withValues(alpha: projection.obstacleOpacity(front))
           ..strokeWidth = width * .074,
       );
       for (final obstacle in section.obstacles) {
@@ -154,7 +155,7 @@ class CampusCourse extends Component {
           projection.project(lane + .42, front).position,
           _paint
             ..color = const Color(0xFFC9925C)
-                .withValues(alpha: projection.distantOpacity(front))
+                .withValues(alpha: projection.obstacleOpacity(front))
             ..strokeWidth = width * .052,
         );
       }
@@ -215,7 +216,6 @@ class CampusCourse extends Component {
       ));
     }
 
-    // Groves and smaller plant beds alternate with open lawns.
     for (final (lane, offset, lamp, shrub) in const [
       (-2.12, 3.0, false, false),
       (-2.89, 8.0, false, false),
@@ -249,7 +249,6 @@ class CampusCourse extends Component {
       }
     }
 
-    // Wayfinding has its own stops between landmarks, away from their facades.
     const directions = [
       ('کتابخانهٔ مرکزی', -1, 38.0),
       ('دانشکدهٔ فیزیک', -1, 93.0),
@@ -270,7 +269,6 @@ class CampusCourse extends Component {
         shrub: false,
       ));
     }
-    // Draw by ground contact, so nearby props cover distant facades and vice versa.
     props.sort((a, b) => b.depth.compareTo(a.depth));
     for (final prop in props) {
       final point = projection.project(prop.lane, prop.depth);

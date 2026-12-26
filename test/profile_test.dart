@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sharif_rush/models/player_profile.dart';
 import 'package:sharif_rush/models/run_state.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
 import 'package:sharif_rush/services/profile_store.dart';
@@ -12,6 +13,64 @@ import 'support/test_profile_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('an in-flight settlement completes after profile disposal', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final store = TestProfileStore(preferences);
+    final configuration = await loadConfiguration(rootBundle);
+    final state = await ProfileState.open(store, configuration);
+    final saveStarted = Completer<void>();
+    final finishSave = Completer<void>();
+    store.beforeSave = () {
+      saveStarted.complete();
+      return finishSave.future;
+    };
+    final settlement = state.settleRun(
+      RunResult(score: 20, distance: 10, collectedCoins: 5),
+    );
+    await saveStarted.future;
+    state.dispose();
+    finishSave.complete();
+    expect(await settlement, isTrue);
+    expect(store.load()!.coinBalance, 5);
+  });
+
+  test(
+    'archives unreadable data only when profile recovery is requested',
+    () async {
+      const invalid = '{invalid';
+      SharedPreferences.setMockInitialValues({'playerProfile': invalid});
+      final preferences = await SharedPreferences.getInstance();
+      final store = ProfileStore(preferences);
+      final configuration = await loadConfiguration(rootBundle);
+
+      await expectLater(
+        ProfileState.open(store, configuration),
+        throwsA(isA<UnreadablePlayerProfile>()),
+      );
+      expect(preferences.getString('playerProfile'), invalid);
+      expect(preferences.getStringList('unreadablePlayerProfiles'), isNull);
+
+      final replacement = PlayerProfile.fresh(configuration);
+      await store.recoverUnreadableProfile(replacement);
+      final state = await ProfileState.open(store, configuration);
+      expect(state.profile.coinBalance, 0);
+      expect(preferences.getStringList('unreadablePlayerProfiles'), [
+        '"{invalid"',
+      ]);
+
+      await state.settleRun(
+        RunResult(score: 20, distance: 10, collectedCoins: 5),
+      );
+      await store.recoverUnreadableProfile(replacement);
+      expect(store.load()!.coinBalance, 5);
+      expect(
+        preferences.getStringList('unreadablePlayerProfiles'),
+        hasLength(1),
+      );
+    },
+  );
 
   test('settles each run once and restores its coins and record', () async {
     SharedPreferences.setMockInitialValues({});

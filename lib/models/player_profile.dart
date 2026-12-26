@@ -62,7 +62,6 @@ class PlayerProfile {
   PlayerProfile withSettledRun(RunResult result, DateTime recordedAt) {
     final entries = leaderboard.toList();
     if (result.score > 0) {
-      // Insert after existing ties, even if the device clock changed.
       final index = entries.indexWhere((entry) => entry.score < result.score);
       entries.insert(index < 0 ? entries.length : index, (
         score: result.score,

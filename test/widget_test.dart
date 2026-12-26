@@ -12,13 +12,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sharif_rush/app/app.dart';
 import 'package:sharif_rush/app/bootstrap.dart';
 import 'package:sharif_rush/app/persian_digits.dart';
+import 'package:sharif_rush/game/components/obstacle.dart';
 import 'package:sharif_rush/game/overlays/game_over_overlay.dart';
 import 'package:sharif_rush/game/overlays/capture_animation.dart';
 import 'package:sharif_rush/game/overlays/run_hud.dart';
 import 'package:sharif_rush/game/sharif_rush_game.dart';
+import 'package:sharif_rush/game/systems/difficulty_system.dart';
+import 'package:sharif_rush/game/track/track_projection.dart';
+import 'package:sharif_rush/game/track/track_section.dart';
 import 'package:sharif_rush/models/game_configuration.dart';
 import 'package:sharif_rush/models/run_state.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
+import 'package:sharif_rush/services/profile_store.dart';
 import 'package:sharif_rush/state/profile_state.dart';
 
 import 'support/changed_bundle.dart';
@@ -26,6 +31,47 @@ import 'support/recording_audio.dart';
 import 'support/test_profile_store.dart';
 
 void main() {
+  testWidgets(
+    'startup retries and asks before recovering an unreadable profile',
+    (tester) async {
+      final attempts = <bool>[];
+      final audio = RecordingAudio();
+      await tester.pumpWidget(
+        SharifRushApp(
+          createAudio: () => audio,
+          loadData: ({bool recoverProfile = false}) async {
+            attempts.add(recoverProfile);
+            if (attempts.length == 1) throw StateError('Storage unavailable');
+            throw const UnreadablePlayerProfile();
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('بارگذاری بازی انجام نشد.'), findsOneWidget);
+
+      await tester.tap(find.text('تلاش دوباره'));
+      await tester.pumpAndSettle();
+      final recover = find.text('ساخت پروفایل تازه');
+      expect(find.text('پروفایل ذخیره‌شده خوانده نشد.'), findsOneWidget);
+      await tester.tap(recover);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('انصراف'));
+      await tester.pumpAndSettle();
+      expect(attempts, [false, false]);
+
+      await tester.tap(recover);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(FilledButton, 'ساخت پروفایل تازه'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(attempts, [false, false, true]);
+    },
+  );
+
   testWidgets('the HUD shows run coins and score after a pickup', (
     tester,
   ) async {
@@ -153,6 +199,60 @@ void main() {
     }
   });
 
+  testWidgets(
+    'at the speed cap a visible obstacle can render beyond the opening horizon',
+    (tester) async {
+      final config = (await tester.runAsync(
+        () => loadConfiguration(rootBundle),
+      ))!;
+      final game = _seededGame(config);
+      final difficulty = DifficultySystem(config.gameplay);
+      await tester.pumpWidget(GameWidget(game: game));
+      await tester.pump();
+      expect(game.obstacleFarDepth, TrackProjection.farDepth);
+      expect(game.obstacleFullDepth, TrackProjection.fullOpacityDepth);
+      while (game.elapsedTime < 122) {
+        final row = game.trackSections.firstWhere(
+          (row) => row.end + runnerHalfLength > game.distance + 1e-8,
+        );
+        _steerToLane(game, row.safeLane);
+        final clear =
+            difficulty.timeAtDistance(row.end + runnerHalfLength) + 1e-8;
+        game.update(clear - game.elapsedTime);
+      }
+      expect(game.forwardSpeed, config.gameplay.maximumSpeed);
+      expect(game.display.value.remainingLives, 3);
+      final distant = game.descendants().whereType<Obstacle>().firstWhere((
+        obstacle,
+      ) {
+        final depth = obstacle.placement.hitbox.center.dy - game.distance;
+        return depth > TrackProjection.farDepth &&
+            depth < game.obstacleFarDepth - 5;
+      });
+      expect(
+        game.trackSections.expand((row) => row.obstacles),
+        isNot(contains(distant.placement)),
+      );
+      final viewSize = tester.getSize(find.byType(GameWidget<SharifRushGame>));
+      final recorder = ui.PictureRecorder();
+      distant.render(ui.Canvas(recorder));
+      final picture = recorder.endRecording();
+      final pixels = (await tester.runAsync(() async {
+        final image = await picture.toImage(
+          viewSize.width.ceil(),
+          viewSize.height.ceil(),
+        );
+        try {
+          return await _imagePixels(image);
+        } finally {
+          image.dispose();
+          picture.dispose();
+        }
+      }))!;
+      expect(pixels.any((channel) => channel != 0), isTrue);
+    },
+  );
+
   for (final speed in [8, 20]) {
     testWidgets(
       'pickups render in the distant fade at $speed m/s before activation',
@@ -212,7 +312,6 @@ void main() {
             center.dx,
             center.dy - visible.distance,
           );
-          // Inspect the sprite above its ground markings and shadow.
           regions.add(
             Rect.fromLTRB(
               point.position.dx - point.scale * .34,
@@ -441,7 +540,8 @@ void main() {
     _runIntoObstacles(freshGame);
     await tester.pump();
     expect(find.text('پایان بازی'), findsOneWidget);
-    expect(audio.transitions.last, 'reset');
+    expect(audio.transitions.last, 'finish');
+    expect(audio.sounds.last, RunSound.damage);
     expect(audio.music, [true]);
     final semantics = tester.ensureSemantics();
     await tester.pump();
@@ -826,7 +926,6 @@ void _collectFirstItem(SharifRushGame game) {
 }
 
 void _runIntoObstacles(SharifRushGame game) {
-  // Steer into a visible obstacle after each invulnerability window.
   for (var attempt = 0; attempt < 12 && !game.isGameOver; attempt++) {
     _hitNextObstacle(game);
   }

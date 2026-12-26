@@ -20,14 +20,80 @@ class Obstacle extends Component {
 
   @override
   void render(Canvas canvas) {
-    final center = placement.hitbox.center;
+    final hitbox = placement.hitbox;
+    final center = hitbox.center;
+    final runnerDistance = _runnerDistance();
+    final depth = center.dy - runnerDistance;
+    final opacity = _projection.obstacleOpacity(depth);
+    if (opacity <= 0) return;
+    if (placement.kind == ObstacleKind.campusBarrier) {
+      _drawBarrier(canvas, hitbox, runnerDistance, opacity);
+      return;
+    }
     _projection.renderObject(
       canvas,
       lane: center.dx,
-      depth: center.dy - _runnerDistance(),
+      depth: depth,
+      opacity: opacity,
       bounds: const Rect.fromLTRB(-.5, -.8, .5, .15),
       draw: _drawObstacle,
     );
+  }
+
+  void _drawBarrier(
+    Canvas canvas,
+    Rect hitbox,
+    double runnerDistance,
+    double opacity,
+  ) {
+    final farDepth = hitbox.top - runnerDistance;
+    final nearDepth = hitbox.bottom - runnerDistance;
+    final farLeft = _projection.project(hitbox.left, farDepth);
+    final farRight = _projection.project(hitbox.right, farDepth);
+    final nearLeft = _projection.project(hitbox.left, nearDepth);
+    final nearRight = _projection.project(hitbox.right, nearDepth);
+    Offset top(TrackPoint point) =>
+        point.position.translate(0, -.40 * point.scale);
+    final paint = Paint();
+    void face(List<Offset> corners, Color color) {
+      canvas.drawPath(
+        Path()..addPolygon(corners, true),
+        paint..color = color.withValues(alpha: opacity),
+      );
+    }
+
+    face([
+      farLeft.position,
+      nearLeft.position,
+      top(nearLeft),
+      top(farLeft),
+    ], const Color(0xFFAB532B));
+    face([
+      farRight.position,
+      nearRight.position,
+      top(nearRight),
+      top(farRight),
+    ], const Color(0xFFC36834));
+    face([
+      top(farLeft),
+      top(farRight),
+      top(nearRight),
+      top(nearLeft),
+    ], const Color(0xFFFFB15D));
+    face([
+      nearLeft.position,
+      nearRight.position,
+      top(nearRight),
+      top(nearLeft),
+    ], const Color(0xFFEF8F44));
+    for (final (from, to) in [(.15, .29), (.59, .73)]) {
+      face([
+        Offset.lerp(top(nearLeft), top(nearRight), from)!,
+        Offset.lerp(top(nearLeft), top(nearRight), to)!,
+        Offset.lerp(nearLeft.position, nearRight.position, to + .12)!,
+        Offset.lerp(nearLeft.position, nearRight.position, from + .12)!,
+      ], const Color(0xFFF9E5BB));
+    }
   }
 
   void _drawObstacle(Canvas canvas) {
@@ -109,6 +175,8 @@ class Obstacle extends Component {
           const Rect.fromLTRB(-.07, -.52, .07, 0),
           paint..color = const Color(0xFFE0B787),
         );
+      case ObstacleKind.campusBarrier:
+        return;
     }
   }
 }

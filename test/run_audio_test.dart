@@ -6,6 +6,41 @@ import 'package:sharif_rush/models/run_state.dart';
 import 'package:sharif_rush/services/run_audio.dart';
 
 void main() {
+  test('game over stops old voices and plays the terminal cues once', () async {
+    final players = <_Player>[];
+    final audio = FlameRunAudio(
+      createPlayer: () {
+        final player = _Player();
+        players.add(player);
+        return player;
+      },
+    );
+    addTearDown(audio.dispose);
+    audio.start(soundEffectsEnabled: true);
+    audio.play(RunSound.powerUp);
+    await pumpEventQueue();
+
+    audio.finishRun([RunSound.collection, RunSound.damage]);
+    audio.play(RunSound.powerUp);
+    await pumpEventQueue();
+    expect(
+      players.where((player) => player.active).map((player) => player.file),
+      unorderedEquals(['collection.wav', 'damage.wav']),
+    );
+    expect(players.fold(0, (total, player) => total + player.starts), 3);
+
+    audio.reset();
+    await pumpEventQueue();
+    expect(players.every((player) => !player.active), isTrue);
+    audio.start(soundEffectsEnabled: true);
+    audio.finishRun([RunSound.damage]);
+    audio.reset();
+    audio.start(soundEffectsEnabled: false);
+    audio.finishRun([RunSound.damage]);
+    await pumpEventQueue();
+    expect(players.fold(0, (total, player) => total + player.starts), 3);
+  });
+
   test('a pickup burst overlaps without replaying busy voices', () async {
     final players = <_Player>[];
     final audio = FlameRunAudio(
@@ -139,8 +174,6 @@ void main() {
           final player = _Player(
             onFocusRequested: () {
               for (final other in players) {
-                // The Android plugin pauses on permanent focus loss without
-                // emitting a completion, so the pool still owns this voice.
                 other.active = false;
               }
             },
