@@ -76,11 +76,7 @@ class ProfileState extends ChangeNotifier {
         if (_profile.coinBalance < character.price) {
           return ShopResult.insufficientCoins;
         }
-        return await _saveProfileUpdate(
-              _profile.withPurchasedCharacter(character),
-            )
-            ? ShopResult.success
-            : ShopResult.saveFailed;
+        return _saveShopUpdate(_profile.withPurchasedCharacter(character));
       });
 
   Future<ShopResult> selectCharacter(CharacterRole role, String id) =>
@@ -91,11 +87,7 @@ class ProfileState extends ChangeNotifier {
         }
         if (!isUnlocked(character)) return ShopResult.locked;
         if (_profile.selectedCharacterId(role) == id) return ShopResult.success;
-        return await _saveProfileUpdate(
-              _profile.withSelectedCharacter(character),
-            )
-            ? ShopResult.success
-            : ShopResult.saveFailed;
+        return _saveShopUpdate(_profile.withSelectedCharacter(character));
       });
 
   Future<bool> setAudioPreferences({
