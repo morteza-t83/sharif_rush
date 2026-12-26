@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'iran_flag.dart';
+
 enum CampusLandmark {
   physics('دانشکدهٔ فیزیک', -1),
   computing('مهندسی کامپیوتر', 1),
@@ -58,47 +60,8 @@ class CampusArchitecture {
     // The pole and tricolor are behind the entrance's blue nameboard.
     const pole = 1.28;
     _block(canvas, pole - .026, -2.63, pole + .026, .03, _shadow);
-    final wave = (time % 2 - 1).abs() * .11;
-    const bands = [Color(0xFF279E5E), Color(0xFFFFF8E8), Color(0xFFD64349)];
-    for (final (index, color) in bands.indexed) {
-      final y = -2.59 + index * .145;
-      final path = Path()
-        ..moveTo(pole, y)
-        ..cubicTo(1.59, y - .12, 1.85, y + wave, 2.22, y - .07)
-        ..lineTo(2.22, y + .075)
-        ..cubicTo(1.85, y + wave + .145, 1.59, y + .025, pole, y + .145)
-        ..close();
-      canvas.drawPath(path, _paint..color = color);
-    }
-    final emblem = Offset(1.76, -2.38 + wave * .36);
-    for (final side in [-1, 1]) {
-      canvas.drawPath(
-        Path()
-          ..moveTo(emblem.dx + side * .016, emblem.dy - .041)
-          ..quadraticBezierTo(
-            emblem.dx + side * .085,
-            emblem.dy,
-            emblem.dx,
-            emblem.dy + .052,
-          )
-          ..quadraticBezierTo(
-            emblem.dx + side * .047,
-            emblem.dy + .003,
-            emblem.dx + side * .016,
-            emblem.dy - .041,
-          )
-          ..close(),
-        _paint..color = bands.last,
-      );
-    }
-    _block(
-      canvas,
-      emblem.dx - .008,
-      emblem.dy - .049,
-      emblem.dx + .008,
-      emblem.dy + .056,
-      bands.last,
-    );
+    final wave = (time % 2 - 1).abs() * .23;
+    drawIranFlag(canvas, const Offset(pole, -2.59), .96, wave);
     // The low rectangular blue nameboard and metal entrance identify Azadi St.
     const wall = Color(0xFFAA8C73);
     _block(canvas, -2.02, -.43, -.79, .02, wall);

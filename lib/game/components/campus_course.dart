@@ -3,15 +3,16 @@ import 'dart:ui';
 import 'package:flame/components.dart';
 
 import '../track/track_projection.dart';
-import 'campus_architecture.dart';
 import '../track/track_section.dart';
+import 'campus_architecture.dart';
 
 class CampusCourse extends Component {
   CampusCourse(this.projection, this.sections, this.collectibles);
 
   static const _stripeSpacing = 4.0;
-  static const _treeSpacing = 18.0;
-  static const _landmarkSpacing = 19.0;
+  static const _campusLoop = 348.0;
+  static const _landmarkPositions = [14.0, 65.0, 123.0, 176.0, 232.0, 290.0];
+  static const _plantingLoop = 68.0;
 
   final TrackProjection projection;
   final Iterable<TrackSection> sections;
@@ -192,36 +193,48 @@ class CampusCourse extends Component {
             CampusLandmark? building,
             bool lamp,
             String? sign,
+            bool shrub,
           })
         >[];
-    final landmarks = CampusLandmark.values;
-    final cycleLength = landmarks.length * _landmarkSpacing;
-    for (var index = 0; index < landmarks.length; index++) {
-      final building = landmarks[index];
-      final depth =
-          (16 +
-                  index * _landmarkSpacing -
-                  distance -
-                  TrackProjection.nearDepth) %
-              cycleLength +
-          TrackProjection.nearDepth;
+    double relativeDepth(double position, double loop) =>
+        (position - distance - TrackProjection.nearDepth) % loop +
+        TrackProjection.nearDepth;
+
+    for (final (index, building) in CampusLandmark.values.indexed) {
+      final depth = relativeDepth(_landmarkPositions[index], _campusLoop);
+      if (depth >= TrackProjection.farDepth) continue;
       props.add((
         depth: depth,
-        lane: building.side * 3.55,
+        lane: building.side * 3.80,
         building: building,
         lamp: false,
         sign: null,
+        shrub: false,
       ));
     }
-    for (final (lane, offset, lamp) in [
-      (-2.01, 0.0, false),
-      (2.12, 4.0, false),
-      (1.84, 0.0, true),
+
+    // Groves and smaller plant beds alternate with open lawns.
+    for (final (lane, offset, lamp, shrub) in const [
+      (-2.12, 3.0, false, false),
+      (-2.89, 8.0, false, false),
+      (2.12, 13.0, false, false),
+      (2.80, 18.0, false, true),
+      (-3.82, 21.0, false, true),
+      (2.21, 29.0, false, false),
+      (3.08, 34.0, false, false),
+      (-2.35, 38.0, false, true),
+      (-2.37, 46.0, false, false),
+      (3.27, 49.0, false, true),
+      (-3.34, 52.0, false, false),
+      (2.29, 59.0, false, false),
+      (-2.21, 63.0, false, true),
+      (1.84, 11.0, true, false),
+      (-1.84, 43.0, true, false),
     ]) {
       for (
-        var depth = 90 - (distance - offset) % _treeSpacing;
-        depth >= TrackProjection.nearDepth;
-        depth -= _treeSpacing
+        var depth = relativeDepth(offset, _plantingLoop);
+        depth < 110;
+        depth += _plantingLoop
       ) {
         props.add((
           depth: depth,
@@ -229,46 +242,60 @@ class CampusCourse extends Component {
           building: null,
           lamp: lamp,
           sign: null,
+          shrub: shrub,
         ));
       }
     }
+
+    // Wayfinding has its own stops between landmarks, away from their facades.
     const directions = [
-      ('کتابخانهٔ مرکزی', -1),
-      ('دانشکدهٔ فیزیک', -1),
-      ('شریف‌پلاس', 1),
-      ('مسجد دانشگاه', -1),
-      ('تالارهای درس', 1),
-      ('سالن ورزش', 1),
+      ('کتابخانهٔ مرکزی', -1, 38.0),
+      ('دانشکدهٔ فیزیک', -1, 93.0),
+      ('شریف‌پلاس', 1, 150.0),
+      ('مسجد دانشگاه', -1, 204.0),
+      ('تالارهای درس', 1, 266.0),
+      ('سالن ورزش', 1, 322.0),
     ];
-    for (final (index, (label, side)) in directions.indexed) {
-      final depth =
-          (13 + index * 19 - distance - TrackProjection.nearDepth) %
-              cycleLength +
-          TrackProjection.nearDepth;
+    for (final (label, side, offset) in directions) {
+      final depth = relativeDepth(offset, _campusLoop);
+      if (depth >= TrackProjection.farDepth) continue;
       props.add((
         depth: depth,
         lane: side * 2.23,
         building: null,
         lamp: false,
         sign: label,
+        shrub: false,
       ));
     }
     // Draw by ground contact, so nearby props cover distant facades and vice versa.
     props.sort((a, b) => b.depth.compareTo(a.depth));
     for (final prop in props) {
       final point = projection.project(prop.lane, prop.depth);
-      if (prop.building case final building?) {
+      if (prop.building != null || prop.sign != null) {
+        final opacity = projection.distantOpacity(prop.depth);
         canvas.save();
         canvas.translate(point.position.dx, point.position.dy);
-        canvas.scale(point.scale * 1.16);
-        _architecture.drawBuilding(canvas, building);
+        canvas.scale(point.scale * (prop.building == null ? 1.05 : 1.16));
+        if (opacity < 1) {
+          canvas.saveLayer(
+            const Rect.fromLTRB(-2, -3.1, 2, .2),
+            Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: opacity),
+          );
+        }
+        if (prop.building case final building?) {
+          _architecture.drawBuilding(canvas, building);
+        } else {
+          _architecture.drawDirection(
+            canvas,
+            prop.sign!,
+            prop.lane.sign.toInt(),
+          );
+        }
+        if (opacity < 1) canvas.restore();
         canvas.restore();
-      } else if (prop.sign case final label?) {
-        canvas.save();
-        canvas.translate(point.position.dx, point.position.dy);
-        canvas.scale(point.scale * 1.05);
-        _architecture.drawDirection(canvas, label, prop.lane.sign.toInt());
-        canvas.restore();
+      } else if (prop.shrub) {
+        _drawShrubs(canvas, point);
       } else if (prop.lamp) {
         _drawLamp(canvas, point);
       } else {
@@ -307,6 +334,34 @@ class CampusCourse extends Component {
       .30,
       _paint..color = const Color(0xFF69A679),
     );
+    canvas.restore();
+  }
+
+  void _drawShrubs(Canvas canvas, TrackPoint point) {
+    canvas.save();
+    canvas.translate(point.position.dx, point.position.dy);
+    canvas.scale(point.scale);
+    canvas.drawOval(
+      const Rect.fromLTRB(-.75, -.15, .75, .13),
+      _paint..color = const Color(0xFF61906B),
+    );
+    for (final (x, y, radius) in const [
+      (-.39, -.13, .22),
+      (-.12, -.22, .29),
+      (.22, -.16, .24),
+      (.44, -.10, .17),
+    ]) {
+      canvas.drawCircle(
+        Offset(x, y),
+        radius,
+        _paint..color = const Color(0xFF3D835F),
+      );
+      canvas.drawCircle(
+        Offset(x - radius * .22, y - radius * .24),
+        radius * .65,
+        _paint..color = const Color(0xFF70A875),
+      );
+    }
     canvas.restore();
   }
 

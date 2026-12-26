@@ -17,3 +17,5 @@ The scenery combines original, stylized drawings of these locations into one con
 The references informed the drawings. All scenery is rendered locally from original geometry.
 
 The mosque illustration uses the brick massing, courtyard arcade and turquoise dome documented in [Sharif University Mosque, section 4.2.3](https://mosqpedia.org/wp-content/uploads/2024/09/MehYvk5etNGaIf8ITDh0C2tRviGpOum1odQlxodG.pdf#page=166). The university’s [Sharif Plus restaurant reference](https://t.me/s/Sharif_prm?before=2973) informed the stylized storefront. The launcher icon and character portraits are original illustrations using the game palette.
+
+The Iranian flag’s emblem geometry and proportions follow the ISIRI-based [public-domain flag vector](https://commons.wikimedia.org/wiki/File:Flag_of_Iran.svg). The Canvas drawing uses the emblem’s mirrored contours and moves its center with the cloth animation.
