@@ -2,7 +2,7 @@ import 'dart:ui';
 
 import '../../models/game_configuration.dart';
 
-enum ObstacleKind { trafficCone, recyclingBin, deliveryCrate }
+enum ObstacleKind { trafficCone, recyclingBin, deliveryCrate, campusBarrier }
 
 typedef ObstaclePlacement = ({ObstacleKind kind, Rect hitbox});
 

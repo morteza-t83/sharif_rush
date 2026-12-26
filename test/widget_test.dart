@@ -12,10 +12,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sharif_rush/app/app.dart';
 import 'package:sharif_rush/app/bootstrap.dart';
 import 'package:sharif_rush/app/persian_digits.dart';
+import 'package:sharif_rush/game/components/obstacle.dart';
 import 'package:sharif_rush/game/overlays/game_over_overlay.dart';
 import 'package:sharif_rush/game/overlays/capture_animation.dart';
 import 'package:sharif_rush/game/overlays/run_hud.dart';
 import 'package:sharif_rush/game/sharif_rush_game.dart';
+import 'package:sharif_rush/game/systems/difficulty_system.dart';
+import 'package:sharif_rush/game/track/track_projection.dart';
+import 'package:sharif_rush/game/track/track_section.dart';
 import 'package:sharif_rush/models/game_configuration.dart';
 import 'package:sharif_rush/models/run_state.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
@@ -194,6 +198,60 @@ void main() {
       expect(rendered.elapsedTime, closeTo(headless.elapsedTime, 1e-8));
     }
   });
+
+  testWidgets(
+    'at the speed cap a visible obstacle can render beyond the opening horizon',
+    (tester) async {
+      final config = (await tester.runAsync(
+        () => loadConfiguration(rootBundle),
+      ))!;
+      final game = _seededGame(config);
+      final difficulty = DifficultySystem(config.gameplay);
+      await tester.pumpWidget(GameWidget(game: game));
+      await tester.pump();
+      expect(game.obstacleFarDepth, TrackProjection.farDepth);
+      expect(game.obstacleFullDepth, TrackProjection.fullOpacityDepth);
+      while (game.elapsedTime < 122) {
+        final row = game.trackSections.firstWhere(
+          (row) => row.end + runnerHalfLength > game.distance + 1e-8,
+        );
+        _steerToLane(game, row.safeLane);
+        final clear =
+            difficulty.timeAtDistance(row.end + runnerHalfLength) + 1e-8;
+        game.update(clear - game.elapsedTime);
+      }
+      expect(game.forwardSpeed, config.gameplay.maximumSpeed);
+      expect(game.display.value.remainingLives, 3);
+      final distant = game.descendants().whereType<Obstacle>().firstWhere((
+        obstacle,
+      ) {
+        final depth = obstacle.placement.hitbox.center.dy - game.distance;
+        return depth > TrackProjection.farDepth &&
+            depth < game.obstacleFarDepth - 5;
+      });
+      expect(
+        game.trackSections.expand((row) => row.obstacles),
+        isNot(contains(distant.placement)),
+      );
+      final viewSize = tester.getSize(find.byType(GameWidget<SharifRushGame>));
+      final recorder = ui.PictureRecorder();
+      distant.render(ui.Canvas(recorder));
+      final picture = recorder.endRecording();
+      final pixels = (await tester.runAsync(() async {
+        final image = await picture.toImage(
+          viewSize.width.ceil(),
+          viewSize.height.ceil(),
+        );
+        try {
+          return await _imagePixels(image);
+        } finally {
+          image.dispose();
+          picture.dispose();
+        }
+      }))!;
+      expect(pixels.any((channel) => channel != 0), isTrue);
+    },
+  );
 
   for (final speed in [8, 20]) {
     testWidgets(

@@ -63,7 +63,10 @@ class CampusCourse extends Component {
     _surface(canvas, -1.46, 1.46, const Color(0xFF465B68));
 
     for (
-      var depth = TrackProjection.farDepth - distance % _stripeSpacing;
+      var depth =
+          projection.obstacleFarDepth -
+          (distance + projection.obstacleFarDepth - TrackProjection.farDepth) %
+              _stripeSpacing;
       depth >= TrackProjection.nearDepth;
       depth -= _stripeSpacing
     ) {
@@ -76,7 +79,7 @@ class CampusCourse extends Component {
           _paint
             ..strokeWidth = near.scale * .038
             ..color = const Color(0xFFFFF1D1)
-                .withValues(alpha: .78 * projection.distantOpacity(depth)),
+                .withValues(alpha: .78 * projection.obstacleOpacity(depth)),
         );
       }
     }
@@ -142,7 +145,7 @@ class CampusCourse extends Component {
         projection.project(1.44, front).position,
         _paint
           ..color = const Color(0xFF687777)
-              .withValues(alpha: projection.distantOpacity(front))
+              .withValues(alpha: projection.obstacleOpacity(front))
           ..strokeWidth = width * .074,
       );
       for (final obstacle in section.obstacles) {
@@ -152,7 +155,7 @@ class CampusCourse extends Component {
           projection.project(lane + .42, front).position,
           _paint
             ..color = const Color(0xFFC9925C)
-                .withValues(alpha: projection.distantOpacity(front))
+                .withValues(alpha: projection.obstacleOpacity(front))
             ..strokeWidth = width * .052,
         );
       }

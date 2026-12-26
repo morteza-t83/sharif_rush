@@ -46,7 +46,9 @@ Bundle editable JSON configuration with the application:
 
 Load the documents at app startup, validate values, unique identifiers, and asset references, and convert the results to typed Dart models. The app uses shared configuration data offline throughout gameplay.
 
-`obstacleMinExtraGapSeconds` and `obstacleMaxExtraGapSeconds` bound the randomized time added after obstacle clearance, the reaction allowance, and the required lane travel. The initial bounds are 0.15 and 0.75 active seconds.
+`obstacleMinExtraGapSeconds` and `obstacleMaxExtraGapSeconds` bound the randomized opening gap beyond clearance, reaction, and lane travel. The initial bounds are 0.15 and 0.75 active seconds. The cadence phase still reserves the minimum.
+
+`obstacleProgressionStartSeconds` and `obstacleProgressionEndSeconds` set the active-time ramp from 30 to 210 seconds. During that ramp, the nominal row interval `obstacleStartingCadenceSeconds` moves from 1.7 seconds to `obstacleLateCadenceSeconds` of 1.14 seconds, with up to `obstacleCadenceJitterSeconds` (0.08 seconds) of jitter in either direction. The safety calculation can extend any interval. `obstacleLateBarrierChance` is the maximum per-obstacle barrier probability (70%), and `obstacleBarrierLength` is its longitudinal hitbox and drawing length (3.2 meters).
 
 `collectibleLeadSeconds` sets the preferred lead before the first item in a group, measured in active gameplay seconds. The first pickup remains ahead of the runner’s hitbox at group activation even with a very short lead. `collectibleMinSpacing` and `collectibleMaxSpacing` bound the preferred randomized gaps between items in a group in logical meters. A slot may be moved forward beyond this range to leave time for a feasible lane transition. Their initial values are 2 seconds and 0.8–2.2 meters.
 

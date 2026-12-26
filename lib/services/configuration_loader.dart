@@ -42,6 +42,15 @@ Future<GameConfiguration> loadConfiguration(AssetBundle bundle) async {
       'Gameplay maximums must meet or exceed minimums',
     );
   }
+  if (gameplay.obstacleProgressionEndSeconds <=
+          gameplay.obstacleProgressionStartSeconds ||
+      gameplay.obstacleLateCadenceSeconds >
+          gameplay.obstacleStartingCadenceSeconds ||
+      gameplay.obstacleCadenceJitterSeconds >=
+          gameplay.obstacleLateCadenceSeconds ||
+      gameplay.obstacleBarrierLength <= 1.4) {
+    throw const FormatException('Invalid obstacle progression');
+  }
 
   final pickupSprites = collectibles.map((item) => item.sprite).toSet();
   final pickupImages = <String, ui.Image>{};
@@ -186,6 +195,42 @@ GameplayTuning _gameplay(Map<String, dynamic> json) => GameplayTuning(
   reactionSeconds: _number(json, 'reactionSeconds'),
   obstacleMinExtraGapSeconds: _number(json, 'obstacleMinExtraGapSeconds'),
   obstacleMaxExtraGapSeconds: _number(json, 'obstacleMaxExtraGapSeconds'),
+  obstacleProgressionStartSeconds: _number(
+    json,
+    'obstacleProgressionStartSeconds',
+    defaultValue: 30,
+  ),
+  obstacleProgressionEndSeconds: _number(
+    json,
+    'obstacleProgressionEndSeconds',
+    defaultValue: 210,
+  ),
+  obstacleStartingCadenceSeconds: _number(
+    json,
+    'obstacleStartingCadenceSeconds',
+    defaultValue: 1.7,
+  ),
+  obstacleLateCadenceSeconds: _number(
+    json,
+    'obstacleLateCadenceSeconds',
+    defaultValue: 1.14,
+  ),
+  obstacleCadenceJitterSeconds: _number(
+    json,
+    'obstacleCadenceJitterSeconds',
+    defaultValue: .08,
+  ),
+  obstacleLateBarrierChance: _number(
+    json,
+    'obstacleLateBarrierChance',
+    probability: true,
+    defaultValue: .7,
+  ),
+  obstacleBarrierLength: _number(
+    json,
+    'obstacleBarrierLength',
+    defaultValue: 3.2,
+  ),
   collectibleMinInterval: _number(json, 'collectibleMinInterval'),
   collectibleMaxInterval: _number(json, 'collectibleMaxInterval'),
   collectibleMinCount: _integer(json, 'collectibleMinCount'),

@@ -42,6 +42,18 @@ void main() {
         '"collectibleMaxSpacing": 2.2',
         '"collectibleMaxSpacing": 0.1',
       ),
+      source.replaceFirst(
+        '"obstacleProgressionEndSeconds": 210',
+        '"obstacleProgressionEndSeconds": 15',
+      ),
+      source.replaceFirst(
+        '"obstacleLateCadenceSeconds": 1.14',
+        '"obstacleLateCadenceSeconds": 2',
+      ),
+      source.replaceFirst(
+        '"obstacleBarrierLength": 3.2',
+        '"obstacleBarrierLength": 0.5',
+      ),
     ]) {
       await expectLater(
         loadConfiguration(ChangedBundle(path, replacement)),

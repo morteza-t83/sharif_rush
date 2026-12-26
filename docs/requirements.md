@@ -168,13 +168,15 @@ Restart creates a fresh run, and the pause or game-over UI offers return to the 
 - Increase forward speed linearly using elapsed active gameplay time, limited by a maximum speed.
 - Initial formula: `Speed(t) = min(8 + 0.1 * t, 20)` in logical meters per second, where `t` is elapsed active gameplay seconds.
 - Initial speed is 8 m/s, acceleration is 0.1 m/s², and maximum speed is 20 m/s, reached after 120 seconds.
+- Ramp obstacle row cadence and the probability of longer barriers from 30 to 210 active seconds, independently of the speed cap. Late rows should arrive more often and occupy lanes for more active time than the opening rows.
+- Extend the obstacle preview as speed rises. Keep that extension separate from the logical collision horizon and the pickup clock.
 - These parameters may be tuned after gameplay testing.
 
 ### Fair obstacle spawning
 
 - Generate track sections incrementally, choosing a random safe lane before placing obstacles in each section.
-- Keep that lane clear throughout the section. Randomize obstacle count, type, and occupied lanes. Align obstacles in each section at the front of a single row whose position is randomized within the section.
-- Randomize section spacing above the minimum safe gap. The minimum usable gap accounts for obstacle clearance, forward speed, a 0.6-second reaction allowance, and the time needed to reach the next safe lane (up to 0.4 seconds initially).
+- Keep that lane clear throughout the section. Randomize obstacle count, type, and occupied lanes. Align obstacles in each section at the front of a single row. Randomize row placement within opening sections and jitter the target cadence during progression.
+- The minimum usable gap accounts for rear clearance of the longest obstacle, forward speed, a 0.6-second reaction allowance, the required lane travel, and a minimum extra gap. In the cadence phase, keep the reserved path and provide a reachable exit from each previously open lane.
 - Preserve a traversable route as forward speed increases. Construct each section to satisfy these constraints without backtracking or retrying invalid layouts.
 - Coin-bearing collectibles and power-ups must not overlap obstacles.
 - More difficult valid section configurations may become more frequent as the run progresses.

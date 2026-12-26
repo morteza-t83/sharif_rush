@@ -126,6 +126,8 @@ class SharifRushGame extends FlameGame {
   double get invulnerabilityRemaining => _run.invulnerabilityRemaining;
   double get forwardSpeed => _difficulty.speedAt(_run.elapsedTime);
   int get previewObstacleRows => _scenerySections.length;
+  double get obstacleFullDepth => _projection.obstacleFullDepth;
+  double get obstacleFarDepth => _projection.obstacleFarDepth;
   Iterable<CollectiblePlacement> get previewCollectibles => _plannedPickupGroups
       .expand((group) => group.items.map((item) => item.placement));
   bool get isGameOver => _run.remainingLives == 0;
@@ -204,7 +206,7 @@ class SharifRushGame extends FlameGame {
 
   @override
   Future<void> onLoad() async {
-    _extendObstacleView(_run.distance + TrackProjection.farDepth);
+    _extendObstacleView(_run.distance + _projection.obstacleFarDepth);
     _preparePickupView();
     await addAll([_course, _trackObjects, _runner, _chaser]);
   }
@@ -250,8 +252,12 @@ class SharifRushGame extends FlameGame {
     _course
       ..distance = _run.distance
       ..time = _run.elapsedTime;
+    final speedRange = _tuning.maximumSpeed - _tuning.initialSpeed;
+    _projection.updateObstaclePreview(
+      speedRange == 0 ? 0 : (forwardSpeed - _tuning.initialSpeed) / speedRange,
+    );
     if (isLoaded && !isGameOver) {
-      _extendObstacleView(_run.distance + TrackProjection.farDepth);
+      _extendObstacleView(_run.distance + _projection.obstacleFarDepth);
       _preparePickupView();
     }
     _attracted.removeWhere((item, start) {
