@@ -36,17 +36,18 @@ void main() {
       expect(Directionality.of(tester.element(title)), TextDirection.rtl);
       expect(find.text('موجودی سکه: ۵۰۰'), findsOneWidget);
       for (final name in [
-        'دانشجو',
-        'دوندهٔ دانشگاه',
-        'نگهبان',
+        'دانشجوی عادی',
+        'دانشجوی فارغ‌التحصیل',
+        'دانشجوی رباتیک',
         'نگهبان دانشگاه',
+        'استاد دانشگاه',
       ]) {
         final character = find.text(name);
         await tester.ensureVisible(character);
         expect(character, findsOneWidget);
       }
-      expect(find.textContaining('قیمت: ۵۰۰ سکه'), findsNWidgets(2));
-      expect(find.textContaining('قفل‌شده'), findsNWidgets(2));
+      expect(find.textContaining('قیمت: ۵۰۰ سکه'), findsNWidgets(3));
+      expect(find.textContaining('قفل‌شده'), findsNWidgets(3));
       expect(find.textContaining('انتخاب‌شده'), findsNWidgets(2));
 
       final purchase = find.widgetWithText(FilledButton, 'خرید').first;

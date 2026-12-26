@@ -34,13 +34,13 @@ Keep component and system responsibilities distinct. Favor direct collaboration 
 
 Score is derived directly from `RunState`. Profile management handles run settlement and persistent updates rather than delegating these operations to gameplay systems.
 
-The run screen observes the coordinator's run phase to display the HUD, pause options, or game-over results. App lifecycle interruptions pause the Flame loop through the coordinator. Returning to the foreground leaves the phase paused until Resume. The run route handles Android Back and exit confirmation, while the main-menu route uses normal platform Back behavior.
+The run screen observes the coordinator's run phase to display the HUD, pause options, or game-over results with a Flutter capture animation. The capture uses the selected appearances while the Flame scene remains frozen. App lifecycle interruptions pause the Flame loop through the coordinator. Returning to the foreground leaves the phase paused until Resume. The run route handles Android Back and exit confirmation, while the main-menu route uses normal platform Back behavior.
 
 The run screen requests settlement once per run at GameOver, before starting a replacement run, or when the run route returns to the main menu. The coordinator freezes the run and returns the same immutable result for repeated requests. Profile management queues these results in recording order and updates the confirmed balance and leaderboard only after a successful save. Failed results stay in memory and can be retried from GameOver or the main menu.
 
 ## Track projection
 
-`TrackProjection`, located in `lib/game/track/`, maps logical lateral and longitudinal coordinates to screen position and visual scale. All track components share this projection for consistent lane geometry and perspective. The projection adapts to viewport size; gameplay movement, collision detection, and spawning remain independent of it.
+`TrackProjection`, located in `lib/game/track/`, maps logical lateral and longitudinal coordinates to screen position and visual scale. All track components share this projection for consistent lane geometry and perspective. The projection adapts to viewport size; gameplay movement, collision detection, and spawning remain independent of it. The coordinator plans obstacle sections and pickup groups ahead of the visible horizon. Obstacles, collectibles, and power-ups use the same distance fade. Gameplay promotes those same placements at the original obstacle horizon or pickup activation time. Collision detection and magnet attraction only consider promoted objects. Pickup art is decoded during offline configuration loading so a sprite is ready before the fade begins.
 
 ## Frame update order
 
@@ -57,7 +57,7 @@ When a collision removes the final life, finalize timers, distance, item collect
 
 Obstacle sections reserve a clear lane before placing hazards. The next section starts far enough ahead for the runner's rear to clear the previous section, then for reaction and lateral travel at the increasing forward speed, with room for the runner's front before the new section. The collision system converts longitudinal contact bounds to active run time using the same speed curve that advances the runner, then intersects them with lateral contact bounds. This also handles a lane change that ends partway through a frame.
 
-Collectible groups are scheduled in active run time. Before placing a group, the spawn system checks lanes against obstacle sections through the last item's depth. Pickups use the same swept hitbox calculation as obstacles. The coordinator credits and removes each pickup at contact, including during invulnerability, and stops applying contacts at the fatal impact.
+Collectible groups are scheduled in active run time. The spawn system checks each slot against neighboring obstacle rows, their safe lanes, and the previous pickup. It uses the speed curve and expanded hitbox contact times to determine whether there is time to steer between rows. Compact same-lane placements expose a track-marking anchor for rendering. Pickups use the same swept hitbox calculation as obstacles. The coordinator credits and removes each pickup at contact, including during invulnerability, and stops applying contacts at the fatal impact.
 
 ## UI state management
 

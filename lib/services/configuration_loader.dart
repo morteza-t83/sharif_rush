@@ -43,26 +43,41 @@ Future<GameConfiguration> loadConfiguration(AssetBundle bundle) async {
     );
   }
 
+  final pickupSprites = collectibles.map((item) => item.sprite).toSet();
+  final pickupImages = <String, ui.Image>{};
   final sprites = {
     ...characters.map((character) => character.sprite),
-    ...collectibles.map((item) => item.sprite),
+    ...pickupSprites,
   };
   final manifest = await AssetManifest.loadFromAssetBundle(bundle);
   final bundledAssets = manifest.listAssets().toSet();
-  for (final sprite in sprites) {
-    if (!sprite.startsWith('assets/images/') ||
-        !bundledAssets.contains(sprite)) {
-      throw FormatException('Sprite is not bundled: $sprite');
+  try {
+    for (final sprite in sprites) {
+      if (!sprite.startsWith('assets/images/') ||
+          !bundledAssets.contains(sprite)) {
+        throw FormatException('Sprite is not bundled: $sprite');
+      }
+      final bytes = await bundle.load(sprite);
+      try {
+        final codec = await ui.instantiateImageCodec(
+          bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+        );
+        try {
+          if (pickupSprites.contains(sprite)) {
+            pickupImages[sprite] = (await codec.getNextFrame()).image;
+          }
+        } finally {
+          codec.dispose();
+        }
+      } on Exception {
+        throw FormatException('Invalid sprite image: $sprite');
+      }
     }
-    final bytes = await bundle.load(sprite);
-    try {
-      final codec = await ui.instantiateImageCodec(
-        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
-      );
-      codec.dispose();
-    } on Exception {
-      throw FormatException('Invalid sprite image: $sprite');
+  } catch (_) {
+    for (final image in pickupImages.values) {
+      image.dispose();
     }
+    rethrow;
   }
 
   return GameConfiguration(
@@ -70,6 +85,7 @@ Future<GameConfiguration> loadConfiguration(AssetBundle bundle) async {
     collectibles: collectibles,
     missions: missions,
     gameplay: gameplay,
+    collectibleImages: Map.unmodifiable(pickupImages),
   );
 }
 

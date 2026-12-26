@@ -9,14 +9,14 @@ void main() {
 
   test('rejects invalid bytes in a bundled sprite', () async {
     await expectLater(
-      loadConfiguration(ChangedBundle('assets/images/placeholder.png', '')),
+      loadConfiguration(ChangedBundle('assets/images/book.png', '')),
       throwsFormatException,
     );
   });
 
   test('loads the approved offline configuration', () async {
     final config = await loadConfiguration(rootBundle);
-    expect(config.characters.length, 4);
+    expect(config.characters.length, 5);
     expect(config.collectibles.map((item) => item.coinValue), [
       5,
       10,
@@ -55,7 +55,7 @@ void main() {
     final source = await rootBundle.loadString(path);
     for (final replacement in [
       source.replaceFirst('"runner-campus"', '"runner-student"'),
-      source.replaceFirst('placeholder.png', 'missing.png'),
+      source.replaceFirst('runner-student.png', 'missing.png'),
     ]) {
       await expectLater(
         loadConfiguration(ChangedBundle(path, replacement)),

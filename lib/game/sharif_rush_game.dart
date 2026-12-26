@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math';
 import 'dart:ui';
 
@@ -22,13 +23,20 @@ import 'track/track_section.dart';
 
 enum RunPhase { playing, paused, gameOver }
 
+typedef _PlannedPickupGroup = ({
+  double activationTime,
+  double obstacleHorizon,
+  List<Collectible> items,
+});
+
 class SharifRushGame extends FlameGame {
   SharifRushGame(
     GameConfiguration configuration, {
     Random? random,
     Random? collectibleRandom,
     Random? missionRandom,
-  }) : _tuning = configuration.gameplay,
+  }) : _collectibleImages = configuration.collectibleImages,
+       _tuning = configuration.gameplay,
        _difficulty = DifficultySystem(configuration.gameplay),
        _run = RunState(
          remainingLives: configuration.gameplay.initialLives,
@@ -37,17 +45,13 @@ class SharifRushGame extends FlameGame {
     _runner = Runner(
       projection: _projection,
       laneChangeSeconds: _tuning.laneChangeSeconds,
-      shirtColor: Color(
-        configuration.freeCharacter(CharacterRole.runner).shirtColor,
-      ),
+      appearance: configuration.freeCharacter(CharacterRole.runner),
     );
     _chaser = RunningCharacter(
       projection: _projection,
-      shirtColor: Color(
-        configuration.freeCharacter(CharacterRole.chaser).shirtColor,
-      ),
-      depth: -5,
-      priority: 2,
+      appearance: configuration.freeCharacter(CharacterRole.chaser),
+      depth: -7,
+      priority: 1,
     );
     _missions = MissionSystem(
       _run,
@@ -65,6 +69,7 @@ class SharifRushGame extends FlameGame {
 
   static const _collectionFlashSeconds = .3;
   final RunState _run;
+  final Map<String, Image> _collectibleImages;
   final GameplayTuning _tuning;
   final DifficultySystem _difficulty;
   late final SpawnSystem _spawn;
@@ -77,14 +82,19 @@ class SharifRushGame extends FlameGame {
   double _feedbackUntil = 0;
   final _sections = <TrackSection>[];
   final _obstacles = <Obstacle>[];
+  final _scenerySections = Queue<(TrackSection, List<Obstacle>)>();
   final _collectibles = <Collectible>[];
-  final _obstacleLayer = Component();
-  final _collectibleLayer = Component();
-  int _obstaclePriority = 0;
-  int _collectiblePriority = 0;
+  final _plannedPickupGroups = Queue<_PlannedPickupGroup>();
+  final _trackObjects = Component();
+
+  int _trackPriority(double depth) => -(depth * 1000).round();
   double _collectionFlashUntil = 0;
   final _projection = TrackProjection();
-  late final _course = CampusCourse(_projection);
+  late final _course = CampusCourse(
+    _projection,
+    _visibleSections(),
+    _visibleCollectibles(),
+  );
   late final Runner _runner;
   late final RunningCharacter _chaser;
   late final _display = ValueNotifier<RunDisplay>(_runDisplay);
@@ -102,13 +112,20 @@ class SharifRushGame extends FlameGame {
     pickupFeedback: _run.elapsedTime < _feedbackUntil ? _pickupFeedback : null,
   );
 
+  int get initialLives => _tuning.initialLives;
   ValueListenable<RunDisplay> get display => _display;
   ValueListenable<RunPhase> get phase => _phase;
+  CharacterDefinition get runnerAppearance => _runner.appearance;
+  CharacterDefinition get chaserAppearance => _chaser.appearance;
+  double get chaserGap => -_chaser.depth;
   double get runnerLane => _runner.lane;
   double get distance => _run.distance;
   double get elapsedTime => _run.elapsedTime;
   double get invulnerabilityRemaining => _run.invulnerabilityRemaining;
   double get forwardSpeed => _difficulty.speedAt(_run.elapsedTime);
+  int get previewObstacleRows => _scenerySections.length;
+  Iterable<CollectiblePlacement> get previewCollectibles => _plannedPickupGroups
+      .expand((group) => group.items.map((item) => item.placement));
   bool get isGameOver => _run.remainingLives == 0;
   List<TrackSection> get trackSections => List.unmodifiable(_sections);
   List<CollectiblePlacement> get collectibles =>
@@ -124,8 +141,8 @@ class SharifRushGame extends FlameGame {
       runner.role == CharacterRole.runner &&
           chaser.role == CharacterRole.chaser,
     );
-    _runner.shirtColor = Color(runner.shirtColor);
-    _chaser.shirtColor = Color(chaser.shirtColor);
+    _runner.appearance = runner;
+    _chaser.appearance = chaser;
   }
 
   void swipeLeft() {
@@ -187,13 +204,9 @@ class SharifRushGame extends FlameGame {
 
   @override
   Future<void> onLoad() async {
-    await addAll([
-      _course,
-      _obstacleLayer,
-      _collectibleLayer,
-      _runner,
-      _chaser,
-    ]);
+    _extendObstacleView(_run.distance + TrackProjection.farDepth);
+    _preparePickupView();
+    await addAll([_course, _trackObjects, _runner, _chaser]);
   }
 
   @override
@@ -210,7 +223,10 @@ class SharifRushGame extends FlameGame {
     while (_run.elapsedTime < frameEnd && !isGameOver) {
       final start = _run.elapsedTime;
       // Bound the lookahead even if a single frame spans much of the run.
-      final end = min(min(frameEnd, start + 1), _spawn.nextCollectibleTime);
+      final pickupTime =
+          _plannedPickupGroups.firstOrNull?.activationTime ??
+          _spawn.nextCollectibleTime;
+      final end = min(min(frameEnd, start + 1), pickupTime);
       _run.elapsedTime = _resolveContacts(start, end);
       _health.advanceTo(_run.elapsedTime);
       _powerUps.advanceTo(_run.elapsedTime);
@@ -221,15 +237,22 @@ class SharifRushGame extends FlameGame {
       _removePassedTrack();
       if (!isGameOver) {
         _extendTrack(_run.elapsedTime);
-        if (end == _spawn.nextCollectibleTime) _spawnCollectibles();
+        if (end == pickupTime) _activatePickupGroup();
       }
     }
-    _course.distance = _run.distance;
-    for (final obstacle in _obstacles) {
-      obstacle.runnerDistance = _run.distance;
-    }
-    for (final item in _collectibles) {
-      item.runnerDistance = _run.distance;
+    final health = _tuning.initialLives == 1
+        ? 1.0
+        : (_run.remainingLives - 1) / (_tuning.initialLives - 1);
+    _chaser.depth = isGameOver ? -1.2 : -4 - health * 3;
+    _chaser.lane = _runner.lane * .72;
+    _runner.shieldActive = _run.shieldActive;
+    _runner.magnetActive = _run.magnetRemaining > 0;
+    _course
+      ..distance = _run.distance
+      ..time = _run.elapsedTime;
+    if (isLoaded && !isGameOver) {
+      _extendObstacleView(_run.distance + TrackProjection.farDepth);
+      _preparePickupView();
     }
     _attracted.removeWhere((item, start) {
       final progress = (_run.elapsedTime - start) / _collectionFlashSeconds;
@@ -239,6 +262,7 @@ class SharifRushGame extends FlameGame {
       }
       item.attractionProgress = progress;
       item.targetLane = _runner.lane;
+      item.priority = _trackPriority(_run.distance + item.depth);
       return false;
     });
     _runner.collectionFlash =
@@ -318,7 +342,7 @@ class SharifRushGame extends FlameGame {
     if (!_collectibles.remove(item)) return;
     if (attracted) {
       _attracted[item] = time;
-      item.runnerDistance = _difficulty.distanceAt(time);
+      item.attractionOrigin = _difficulty.distanceAt(time);
     } else {
       item.removeFromParent();
     }
@@ -346,16 +370,60 @@ class SharifRushGame extends FlameGame {
     _feedbackUntil = time + 1;
   }
 
-  void _spawnCollectibles() {
-    for (final placement in _spawn.nextCollectibleGroup(_extendTrackTo)) {
-      final item = Collectible(
-        placement,
-        _projection,
-        priority: _collectiblePriority--,
-      );
-      _collectibles.add(item);
-      _collectibleLayer.add(item);
+  void _activatePickupGroup() {
+    final group = _plannedPickupGroups.isEmpty
+        ? _planPickupGroup()
+        : _plannedPickupGroups.removeFirst();
+    _extendTrackTo(group.obstacleHorizon);
+    _collectibles.addAll(group.items);
+  }
+
+  void _preparePickupView() {
+    // Allow time for Flame to mount children before they reach the fade.
+    final horizon =
+        _difficulty.distanceAt(_run.elapsedTime + 1) + TrackProjection.farDepth;
+    while (_difficulty.distanceAt(
+          _spawn.nextCollectibleTime + _tuning.collectibleLeadSeconds,
+        ) <=
+        horizon) {
+      _plannedPickupGroups.add(_planPickupGroup());
     }
+  }
+
+  _PlannedPickupGroup _planPickupGroup() {
+    final activationTime = _spawn.nextCollectibleTime;
+    final passedAtActivation =
+        _difficulty.distanceAt(activationTime) + TrackProjection.nearDepth;
+    var obstacleHorizon = 0.0;
+    final placements = _spawn.nextCollectibleGroup((horizon) {
+      obstacleHorizon = max(obstacleHorizon, horizon);
+      _extendObstacleView(horizon);
+      // Match the sections that will still exist on the gameplay clock.
+      return _visibleSections().where(
+        (section) => section.end >= passedAtActivation,
+      );
+    });
+    final items = [
+      for (final placement in placements)
+        Collectible(
+          placement,
+          _projection,
+          () => _run.distance,
+          image: _collectibleImages[placement.definition?.sprite],
+          priority: _trackPriority(placement.hitbox.center.dy),
+        ),
+    ];
+    _trackObjects.addAll(items);
+    return (
+      activationTime: activationTime,
+      obstacleHorizon: obstacleHorizon,
+      items: items,
+    );
+  }
+
+  Iterable<CollectiblePlacement> _visibleCollectibles() sync* {
+    yield* _collectibles.map((item) => item.placement);
+    yield* previewCollectibles;
   }
 
   void _extendTrack(double elapsedTime) =>
@@ -363,20 +431,43 @@ class SharifRushGame extends FlameGame {
 
   Iterable<TrackSection> _extendTrackTo(double horizon) {
     while (_sections.isEmpty || _sections.last.end < horizon) {
-      final section = _spawn.nextSection();
+      final (section, obstacles) = _scenerySections.isNotEmpty
+          ? _scenerySections.removeFirst()
+          : _makeVisibleSection();
       _sections.add(section);
-      // New sections are farther away and render behind older sections.
-      for (final placement in section.obstacles) {
-        final obstacle = Obstacle(
-          placement,
-          _projection,
-          priority: _obstaclePriority--,
-        );
-        _obstacles.add(obstacle);
-        _obstacleLayer.add(obstacle);
-      }
+      _obstacles.addAll(obstacles);
     }
     return _sections;
+  }
+
+  // Preplanned rows draw early, but only promoted rows participate in collisions.
+  void _extendObstacleView(double horizon) {
+    while ((_scenerySections.lastOrNull?.$1.end ?? _sections.last.end) <
+        horizon) {
+      _scenerySections.add(_makeVisibleSection());
+    }
+  }
+
+  Iterable<TrackSection> _visibleSections() sync* {
+    yield* _sections;
+    for (final (section, _) in _scenerySections) {
+      yield section;
+    }
+  }
+
+  (TrackSection, List<Obstacle>) _makeVisibleSection() {
+    final section = _spawn.nextSection();
+    final obstacles = [
+      for (final placement in section.obstacles)
+        Obstacle(
+          placement,
+          _projection,
+          () => _run.distance,
+          priority: _trackPriority(placement.hitbox.center.dy),
+        ),
+    ];
+    _trackObjects.addAll(obstacles);
+    return (section, obstacles);
   }
 
   void _removePassedTrack() {

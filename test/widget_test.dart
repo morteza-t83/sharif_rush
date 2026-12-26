@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,12 +13,15 @@ import 'package:sharif_rush/app/app.dart';
 import 'package:sharif_rush/app/bootstrap.dart';
 import 'package:sharif_rush/app/persian_digits.dart';
 import 'package:sharif_rush/game/overlays/game_over_overlay.dart';
+import 'package:sharif_rush/game/overlays/capture_animation.dart';
 import 'package:sharif_rush/game/overlays/run_hud.dart';
 import 'package:sharif_rush/game/sharif_rush_game.dart';
 import 'package:sharif_rush/models/game_configuration.dart';
+import 'package:sharif_rush/models/run_state.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
 import 'package:sharif_rush/state/profile_state.dart';
 
+import 'support/changed_bundle.dart';
 import 'support/test_profile_store.dart';
 
 void main() {
@@ -34,7 +40,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: RunHud(display: game.display, onPause: game.pauseRun),
+          body: RunHud(
+            display: game.display,
+            initialLives: game.initialLives,
+            onPause: game.pauseRun,
+          ),
         ),
       ),
     );
@@ -54,6 +64,261 @@ void main() {
       find.text('امتیاز: ${persianDigits(game.distance.floor() + 2 * coins)}'),
       findsOneWidget,
     );
+  });
+
+  testWidgets(
+    'narrow RTL HUD shows hearts and leaves active power-ups to gameplay',
+    (tester) async {
+      tester.view.physicalSize = const Size(300, 560);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final config = (await tester.runAsync(
+        () => loadConfiguration(rootBundle),
+      ))!;
+      final display = ValueNotifier<RunDisplay>((
+        score: 12345678,
+        remainingLives: 1,
+        collectedCoins: 98765,
+        shieldActive: true,
+        magnetRemaining: 3.2,
+        pickupFeedback: PickupFeedback.magnetActivated,
+        missionProgress: [
+          for (final mission in config.missions.take(3))
+            (mission: mission, progress: mission.target - 1),
+        ],
+        missionRewardCoins: 0,
+      ));
+      addTearDown(display.dispose);
+      var paused = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(1.45)),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                body: RunHud(
+                  display: display,
+                  initialLives: 3,
+                  onPause: () => paused = true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      for (final label in ['امتیاز: ۱۲۳۴۵۶۷۸', 'سکه: ۹۸۷۶۵']) {
+        expect(find.text(label).hitTestable(), findsOneWidget);
+      }
+      expect(find.textContaining(' از '), findsNWidgets(3));
+      expect(find.text('جان: ۱'), findsNothing);
+      expect(find.text('سپر فعال'), findsNothing);
+      expect(find.textContaining('آهنربا'), findsNothing);
+      expect(find.byIcon(Icons.favorite), findsOneWidget);
+      expect(find.byIcon(Icons.favorite_border), findsNWidgets(2));
+      await tester.tap(find.byTooltip('توقف'));
+      expect(paused, isTrue);
+    },
+  );
+
+  testWidgets('distant preview rows keep the original logical spawn horizon', (
+    tester,
+  ) async {
+    final config = (await tester.runAsync(
+      () => loadConfiguration(rootBundle),
+    ))!;
+    final rendered = _seededGame(config);
+    final headless = _seededGame(config);
+    addTearDown(headless.onDispose);
+    await tester.pumpWidget(GameWidget(game: rendered));
+    await tester.pump();
+    expect(rendered.previewObstacleRows, greaterThan(0));
+    for (final totalTime in [3.0, 7.0, 12.0]) {
+      rendered.update(totalTime - rendered.elapsedTime);
+      headless.update(totalTime - headless.elapsedTime);
+      expect(
+        rendered.trackSections.map((row) => row.obstacles),
+        equals(headless.trackSections.map((row) => row.obstacles)),
+      );
+      expect(rendered.collectibles, equals(headless.collectibles));
+      expect(
+        rendered.display.value.remainingLives,
+        headless.display.value.remainingLives,
+      );
+      expect(rendered.elapsedTime, closeTo(headless.elapsedTime, 1e-8));
+    }
+  });
+
+  for (final speed in [8, 20]) {
+    testWidgets(
+      'pickups render in the distant fade at $speed m/s before activation',
+      (tester) async {
+        tester.view.physicalSize = const Size(430, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        const path = 'assets/config/gameplay.json';
+        final (config, emptyView) = (await tester.runAsync(() async {
+          final source = jsonDecode(
+            await rootBundle.loadString(path),
+          ) as Map<String, dynamic>;
+          Future<GameConfiguration> load(double lead) => loadConfiguration(
+            ChangedBundle(
+              path,
+              jsonEncode({
+                ...source,
+                'initialSpeed': speed,
+                'maximumSpeed': speed,
+                'collectibleMinInterval': 1.5,
+                'collectibleMaxInterval': 1.5,
+                'collectibleMinCount': 2,
+                'collectibleMaxCount': 2,
+                'collectibleLeadSeconds': lead,
+                'obstacleMinExtraGapSeconds': 30,
+                'obstacleMaxExtraGapSeconds': 30,
+                'powerUpChance': 1,
+                'powerUpCooldownSeconds': 1,
+              }),
+            ),
+          );
+          return (await load(2), await load(100));
+        }))!;
+        final visible = _seededGame(config);
+        final baseline = _seededGame(emptyView);
+        final headless = _seededGame(config);
+        addTearDown(headless.onDispose);
+
+        await tester.pumpWidget(
+          GameWidget(key: ObjectKey(visible), game: visible),
+        );
+        await tester.pump();
+        expect(visible.collectibles, isEmpty);
+        final distant = visible.previewCollectibles.where(
+          (item) =>
+              item.hitbox.center.dy - visible.distance > 110 &&
+              item.hitbox.center.dy - visible.distance < 145,
+        );
+        final regions = <Rect>[];
+        for (final powerUp in [false, true]) {
+          final placement = distant.firstWhere(
+            (item) => (item.powerUp != null) == powerUp,
+          );
+          final center = placement.hitbox.center;
+          final point = visible.projectTrackPoint(
+            center.dx,
+            center.dy - visible.distance,
+          );
+          // Inspect the sprite above its ground markings and shadow.
+          regions.add(
+            Rect.fromLTRB(
+              point.position.dx - point.scale * .34,
+              point.position.dy - point.scale * .65,
+              point.position.dx + point.scale * .34,
+              point.position.dy - point.scale * .12,
+            ),
+          );
+        }
+        final previews = [
+          for (final bounds in regions)
+            await _renderGamePixels(tester, visible, bounds: bounds),
+        ];
+
+        for (final elapsed in [1.49, 1.5, 3.0, 7.0]) {
+          visible.update(elapsed - visible.elapsedTime);
+          headless.update(elapsed - headless.elapsedTime);
+          expect(visible.collectibles, equals(headless.collectibles));
+          expect(
+            visible.display.value.remainingLives,
+            headless.display.value.remainingLives,
+          );
+          expect(
+            visible.display.value.collectedCoins,
+            headless.display.value.collectedCoins,
+          );
+        }
+
+        await tester.pumpWidget(
+          GameWidget(key: ObjectKey(baseline), game: baseline),
+        );
+        await tester.pump();
+        expect(baseline.previewCollectibles, isEmpty);
+        for (final (index, bounds) in regions.indexed) {
+          expect(
+            previews[index],
+            isNot(
+              orderedEquals(
+                await _renderGamePixels(tester, baseline, bounds: bounds),
+              ),
+            ),
+            reason: index == 0
+                ? 'Distant collectible art'
+                : 'Distant power-up art',
+          );
+        }
+      },
+    );
+  }
+
+  testWidgets('capture depicts every selectable runner and chaser pairing', (
+    tester,
+  ) async {
+    final config = (await tester.runAsync(
+      () => loadConfiguration(rootBundle),
+    ))!;
+    final images = <Uint8List>[];
+    final boundaryKey = GlobalKey();
+    final semantics = tester.ensureSemantics();
+    try {
+      final runners = config.characters.where(
+        (item) => item.role == CharacterRole.runner,
+      );
+      final chasers = config.characters.where(
+        (item) => item.role == CharacterRole.chaser,
+      );
+      for (final runner in runners) {
+        for (final chaser in chasers) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Center(
+                child: RepaintBoundary(
+                  key: boundaryKey,
+                  child: CaptureAnimation(
+                    key: ValueKey((runner.id, chaser.id)),
+                    runner: runner,
+                    chaser: chaser,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final capture = find.bySemanticsLabel('${chaser.name} دونده را گرفت');
+          expect(capture, findsOneWidget);
+          final boundary =
+              boundaryKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          final pixels = (await tester.runAsync(() async {
+            final image = await boundary.toImage();
+            try {
+              return await _imagePixels(image);
+            } finally {
+              image.dispose();
+            }
+          }))!;
+          expect(pixels.any((channel) => channel != 0), isTrue);
+          for (final earlier in images) {
+            expect(pixels, isNot(orderedEquals(earlier)));
+          }
+          images.add(pixels);
+        }
+      }
+      expect(images, hasLength(6));
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('starts and steers a fresh run from the Persian RTL menu', (
@@ -99,7 +364,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('امتیاز: ۰'), findsOneWidget);
-    expect(find.text('جان: ۳'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite), findsNWidgets(3));
     expect(find.textContaining('۰ از '), findsNWidgets(3));
     expect(find.text('سکه: ۰'), findsOneWidget);
     expect(find.byTooltip('توقف'), findsOneWidget);
@@ -112,6 +377,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     expect(game.runnerLane, 1);
     expect(find.text('امتیاز: ۲'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(430, 900);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('توقف').hitTestable(), findsOneWidget);
+    expect(find.byIcon(Icons.favorite).hitTestable(), findsNWidgets(3));
+    expect(find.textContaining('۰ از '), findsWidgets);
+    await tester.drag(gameView, const Offset(-120, 0));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(game.runnerLane, 0);
+    await tester.drag(gameView, const Offset(120, 0));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(game.runnerLane, 1);
 
     await tester.tap(find.byTooltip('توقف'));
     await tester.pump();
@@ -152,6 +430,30 @@ void main() {
     _runIntoObstacles(freshGame);
     await tester.pump();
     expect(find.text('پایان بازی'), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    try {
+      final capture = find.bySemanticsLabel('نگهبان دانشگاه دونده را گرفت');
+      expect(capture, findsOneWidget);
+      expect(freshGame.paused, isTrue);
+      final frozenTime = freshGame.elapsedTime;
+      final captureBounds = tester.getRect(capture);
+      final firstPose = await _renderPixels(tester, captureBounds);
+      final frozenTrack = await _renderGamePixels(tester, freshGame);
+      expect(frozenTrack.any((channel) => channel != 0), isTrue);
+      await tester.pump(const Duration(milliseconds: 330));
+      expect(
+        await _renderPixels(tester, captureBounds),
+        isNot(orderedEquals(firstPose)),
+      );
+      expect(
+        await _renderGamePixels(tester, freshGame),
+        orderedEquals(frozenTrack),
+      );
+      expect(freshGame.elapsedTime, frozenTime);
+    } finally {
+      semantics.dispose();
+    }
     final coins = freshGame.display.value.collectedCoins;
     expect(coins, greaterThan(0));
     expect(
@@ -190,7 +492,7 @@ void main() {
       75 + abandonedCoins + coins + reward,
     );
     expect(find.text('امتیاز: ۰'), findsOneWidget);
-    expect(find.text('جان: ۳'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite), findsNWidgets(3));
     expect(find.textContaining('۰ از '), findsNWidgets(3));
     expect(find.text('سکه: ۰'), findsOneWidget);
 
@@ -414,7 +716,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ذخیرهٔ نتیجه انجام نشد.'), findsNothing);
     expect(find.text('بهترین امتیاز: ${persianDigits(score)}'), findsOneWidget);
-    expect(find.text('موجودی سکه: ${persianDigits(coins)}'), findsOneWidget);
+    final balance = coins + game.display.value.missionRewardCoins;
+    expect(find.text('موجودی سکه: ${persianDigits(balance)}'), findsOneWidget);
     expect(store.load()!.leaderboard.single.score, score);
 
     final platformCalls = <String>[];
@@ -465,10 +768,10 @@ void _collectFirstItem(SharifRushGame game) {
 
 void _runIntoObstacles(SharifRushGame game) {
   // Steer into a visible obstacle after each invulnerability window.
-  final lives = game.display.value.remainingLives;
-  for (var hit = 0; hit < lives && !game.isGameOver; hit++) {
+  for (var attempt = 0; attempt < 12 && !game.isGameOver; attempt++) {
     _hitNextObstacle(game);
   }
+  expect(game.isGameOver, isTrue);
 }
 
 void _hitNextObstacle(SharifRushGame game) {
@@ -489,4 +792,48 @@ void _steerToLane(SharifRushGame game, int lane) {
       game.swipeRight();
     }
   }
+}
+
+Future<Uint8List> _renderPixels(WidgetTester tester, Rect bounds) async {
+  final layer = tester.binding.renderViews.single.debugLayer! as OffsetLayer;
+  return (await tester.runAsync(() async {
+    final image = await layer.toImage(bounds);
+    try {
+      return await _imagePixels(image);
+    } finally {
+      image.dispose();
+    }
+  }))!;
+}
+
+Future<Uint8List> _renderGamePixels(
+  WidgetTester tester,
+  SharifRushGame game, {
+  Rect? bounds,
+}) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  if (bounds != null) canvas.translate(-bounds.left, -bounds.top);
+  game.render(canvas);
+  final picture = recorder.endRecording();
+  try {
+    return (await tester.runAsync(() async {
+      final image = await picture.toImage(
+        bounds?.width.ceil() ?? 430,
+        bounds?.height.ceil() ?? 900,
+      );
+      try {
+        return await _imagePixels(image);
+      } finally {
+        image.dispose();
+      }
+    }))!;
+  } finally {
+    picture.dispose();
+  }
+}
+
+Future<Uint8List> _imagePixels(ui.Image image) async {
+  final bytes = (await image.toByteData())!;
+  return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
 }

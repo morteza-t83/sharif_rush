@@ -2,33 +2,41 @@
   {
     "id": "runner-student",
     "role": "runner",
-    "name": "دانشجو",
+    "name": "دانشجوی عادی",
     "price": 0,
-    "sprite": "assets/images/placeholder.png",
+    "sprite": "assets/images/runner-student.png",
     "shirtColor": "007A72"
   },
   {
     "id": "runner-campus",
     "role": "runner",
-    "name": "دوندهٔ دانشگاه",
+    "name": "دانشجوی فارغ‌التحصیل",
     "price": 500,
-    "sprite": "assets/images/placeholder.png",
-    "shirtColor": "7152B2"
+    "sprite": "assets/images/runner-graduate.png",
+    "shirtColor": "554076"
+  },
+  {
+    "id": "runner-robot",
+    "role": "runner",
+    "name": "دانشجوی رباتیک",
+    "price": 500,
+    "sprite": "assets/images/runner-robot.png",
+    "shirtColor": "427F92"
   },
   {
     "id": "chaser-guard",
     "role": "chaser",
-    "name": "نگهبان",
+    "name": "نگهبان دانشگاه",
     "price": 0,
-    "sprite": "assets/images/placeholder.png",
+    "sprite": "assets/images/chaser-guard.png",
     "shirtColor": "C77533"
   },
   {
     "id": "chaser-campus",
     "role": "chaser",
-    "name": "نگهبان دانشگاه",
+    "name": "استاد دانشگاه",
     "price": 500,
-    "sprite": "assets/images/placeholder.png",
-    "shirtColor": "AF3656"
+    "sprite": "assets/images/chaser-professor.png",
+    "shirtColor": "8B5140"
   }
 ]

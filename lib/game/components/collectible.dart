@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
@@ -5,70 +7,105 @@ import 'package:flame/game.dart';
 
 import '../track/track_projection.dart';
 import '../track/track_section.dart';
+import 'magnet_art.dart';
 
 class Collectible extends Component with HasGameReference<FlameGame> {
-  Collectible(this.placement, this._projection, {required super.priority});
+  Collectible(
+    this.placement,
+    this._projection,
+    this._runnerDistance, {
+    Image? image,
+    required super.priority,
+  }) : _sprite = image == null ? null : Sprite(image);
 
   final CollectiblePlacement placement;
   final TrackProjection _projection;
-  double runnerDistance = 0;
+  final double Function() _runnerDistance;
+  double? attractionOrigin;
+  double get depth =>
+      (placement.hitbox.center.dy - (attractionOrigin ?? _runnerDistance())) *
+      (1 - attractionProgress);
   double attractionProgress = 0;
   double targetLane = 0;
+  double _hoverPhase = 0;
   Sprite? _sprite;
 
   int get coinValue => placement.definition?.coinValue ?? 0;
 
   @override
-  Future<void> onLoad() async {
+  FutureOr<void> onLoad() {
     final asset = placement.definition?.sprite;
-    if (asset != null && asset != 'assets/images/placeholder.png') {
-      _sprite = await game.loadSprite(asset.substring('assets/images/'.length));
-    }
+    if (asset == null || _sprite != null) return null;
+    return _loadSprite(asset);
+  }
+
+  Future<void> _loadSprite(String asset) async {
+    _sprite = await game.loadSprite(asset.substring('assets/images/'.length));
+  }
+
+  @override
+  void update(double dt) {
+    _hoverPhase = (_hoverPhase + dt * 6) % (2 * math.pi);
   }
 
   @override
   void render(Canvas canvas) {
     final center = placement.hitbox.center;
-    final point = _projection.project(
-      lerpDouble(center.dx, targetLane, attractionProgress)!,
-      (center.dy - runnerDistance) * (1 - attractionProgress),
+    _projection.renderObject(
+      canvas,
+      lane: lerpDouble(center.dx, targetLane, attractionProgress)!,
+      depth: depth,
+      bounds: const Rect.fromLTRB(-.36, -.74, .36, .12),
+      scale: 1 - .24 * attractionProgress,
+      draw: _drawCollectible,
     );
-    final color = switch (placement.powerUp) {
-      PowerUpKind.shield => const Color(0xFF61CBFF),
-      PowerUpKind.magnet => const Color(0xFFFF6884),
-      null => switch (placement.definition?.id) {
-        'lecture-notes' => const Color(0xFFFFD16C),
-        'book' => const Color(0xFF8EE6C6),
-        'coffee' => const Color(0xFFFFA276),
-        'mobile-phone' => const Color(0xFF9CD9FF),
-        'laptop' => const Color(0xFFC9BAFF),
-        'student-id' => const Color(0xFFFF9DC4),
-        _ => const Color(0xFFFFD16C),
-      },
-    };
+  }
+
+  void _drawCollectible(Canvas canvas) {
+    final center = placement.hitbox.center;
     final paint = Paint()..color = const Color(0x550D2130);
     canvas.save();
-    canvas.translate(point.position.dx, point.position.dy);
-    canvas.scale(point.scale);
     canvas.drawOval(const Rect.fromLTRB(-.24, -.06, .24, .06), paint);
-    const badge = Offset(0, -.33);
-    final sprite = _sprite;
-    if (sprite == null) {
-      canvas.drawCircle(badge, .25, paint..color = const Color(0xFF243447));
-      canvas.drawCircle(badge, .20, paint..color = color);
-      canvas.drawCircle(
-        badge + const Offset(-.06, -.06),
-        .05,
-        paint..color = const Color(0xCCFFFFFF),
-      );
+    canvas.translate(0, -.34 + math.sin(_hoverPhase + center.dy) * .046);
+    if (placement.powerUp case final kind?) {
+      _drawPowerUp(canvas, kind, paint);
     } else {
-      sprite.render(
-        canvas,
-        position: Vector2(badge.dx, badge.dy),
-        size: Vector2.all(.5),
-        anchor: Anchor.center,
-      );
+      _sprite?.render(canvas, size: Vector2.all(.68), anchor: Anchor.center);
     }
     canvas.restore();
+  }
+
+  void _drawPowerUp(Canvas canvas, PowerUpKind kind, Paint paint) {
+    const ink = Color(0xFF203141);
+    final color = kind == PowerUpKind.shield
+        ? const Color(0xFF79DCFF)
+        : const Color(0xFFFF8FAB);
+    canvas.drawCircle(
+      Offset.zero,
+      .32,
+      paint..color = color.withValues(alpha: .36),
+    );
+    canvas.drawCircle(Offset.zero, .28, paint..color = ink);
+    canvas.drawCircle(Offset.zero, .247, paint..color = color);
+    switch (kind) {
+      case PowerUpKind.shield:
+        final shield = Path()
+          ..moveTo(0, -.166)
+          ..lineTo(.14, -.115)
+          ..quadraticBezierTo(.146, .07, 0, .165)
+          ..quadraticBezierTo(-.146, .07, -.14, -.115)
+          ..close();
+        canvas.drawPath(shield, paint..color = ink);
+        canvas.drawPath(
+          Path()
+            ..moveTo(0, -.115)
+            ..lineTo(.09, -.081)
+            ..quadraticBezierTo(.09, .04, 0, .10)
+            ..close(),
+          paint..color = const Color(0xFFF0FDFF),
+        );
+      case PowerUpKind.magnet:
+        drawMagnet(canvas);
+    }
   }
 }

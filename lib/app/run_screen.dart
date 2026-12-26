@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../game/overlays/capture_animation.dart';
 import '../game/overlays/game_over_overlay.dart';
 import '../game/overlays/pause_overlay.dart';
 import '../game/overlays/run_hud.dart';
@@ -163,7 +164,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               },
               child: Align(
                 alignment: Alignment.topCenter,
-                child: RunHud(display: _game.display, onPause: _game.pauseRun),
+                child: RunHud(
+                  display: _game.display,
+                  initialLives: _game.initialLives,
+                  onPause: _game.pauseRun,
+                ),
               ),
             ),
           ],
@@ -177,6 +182,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: widget.profile,
       builder: (context, child) => GameOverOverlay(
+        capture: CaptureAnimation(
+          key: ObjectKey(_game),
+          runner: _game.runnerAppearance,
+          chaser: _game.chaserAppearance,
+        ),
         score: run.score,
         bestScore: widget.profile.profile.bestScore,
         collectedCoins: run.collectedCoins,

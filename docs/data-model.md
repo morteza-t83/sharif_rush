@@ -29,13 +29,15 @@ The best score is derived from the first leaderboard entry, or zero if the leade
 
 Entries are ordered by descending score, preserving recording order among equal scores.
 
+The graduating student keeps the previous campus runner ID (`runner-campus`). The professor keeps the previous campus chaser ID (`chaser-campus`). Existing unlocks and selections follow those replacements without a profile migration.
+
 ## Static game configuration
 
 Bundle editable JSON configuration with the application:
 
 | File | Responsibility |
 | --- | --- |
-| `assets/config/characters.json` | Character definitions, including stable IDs, roles, names, prices, visual asset references, and a six-digit RGB shirt color used by the placeholder character art. |
+| `assets/config/characters.json` | Character definitions, including stable IDs, roles, names, prices, shop portrait asset references, and a six-digit RGB shirt color used by the animated character art. |
 | `assets/config/collectibles.json` | Collectible definitions, including type, coin value, spawn weight, and visual asset references. |
 | `assets/config/missions.json` | Mission definitions and their objectives and rewards. |
 | `assets/config/gameplay.json` | Gameplay tuning parameters for movement, damage, difficulty, spawning, and power-ups. |
@@ -44,7 +46,7 @@ Load the documents at app startup, validate values, unique identifiers, and asse
 
 `obstacleMinExtraGapSeconds` and `obstacleMaxExtraGapSeconds` bound the randomized time added after obstacle clearance, the reaction allowance, and the required lane travel. The initial bounds are 0.15 and 0.75 active seconds.
 
-`collectibleLeadSeconds` sets how far ahead the first item in a group is placed, measured in active gameplay seconds. `collectibleMinSpacing` and `collectibleMaxSpacing` bound the randomized gaps between items in a group in logical meters. Their initial values are 2 seconds and 0.8–2.2 meters.
+`collectibleLeadSeconds` sets how far ahead the first item in a group is placed, measured in active gameplay seconds. `collectibleMinSpacing` and `collectibleMaxSpacing` bound the preferred randomized gaps between items in a group in logical meters. A slot may be moved forward beyond this range to leave time for a feasible lane transition. Their initial values are 2 seconds and 0.8–2.2 meters.
 
 ## Temporary run state
 

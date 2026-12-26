@@ -18,41 +18,43 @@ void main() {
     configuration = await loadConfiguration(rootBundle);
   });
 
-  test('paid appearances leave movement, damage and scoring identical', () {
-    SharifRushGame createGame() => SharifRushGame(
-      configuration,
-      random: Random(3),
-      collectibleRandom: Random(7),
-      missionRandom: Random(11),
+  test('all appearances leave movement, damage and scoring identical', () {
+    final results = <Object>{};
+    final runners = configuration.characters.where(
+      (item) => item.role == CharacterRole.runner,
     );
-    final free = createGame();
-    final paid = createGame()
-      ..setCharacterAppearances(
-        configuration.characters.singleWhere((c) => c.id == 'runner-campus'),
-        configuration.characters.singleWhere((c) => c.id == 'chaser-campus'),
-      );
-    addTearDown(free.onDispose);
-    addTearDown(paid.onDispose);
+    final chasers = configuration.characters.where(
+      (item) => item.role == CharacterRole.chaser,
+    );
+    for (final runner in runners) {
+      for (final chaser in chasers) {
+        final game = SharifRushGame(
+          configuration,
+          random: Random(3),
+          collectibleRandom: Random(7),
+          missionRandom: Random(11),
+        )..setCharacterAppearances(runner, chaser);
+        addTearDown(game.onDispose);
+        final obstacle = game.trackSections.first.obstacles.first;
+        steerTo(game, obstacle.hitbox.center.dx.round());
+        game.update(timeAtDistance(obstacle.hitbox.bottom + .5));
 
-    for (final game in [free, paid]) {
-      final obstacle = game.trackSections.first.obstacles.first;
-      steerTo(game, obstacle.hitbox.center.dx.round());
-      game.update(timeAtDistance(obstacle.hitbox.bottom + .5));
+        expect(game.runnerAppearance.id, runner.id);
+        expect(game.chaserAppearance.id, chaser.id);
+        expect(game.display.value.remainingLives, 2);
+        final result = game.finishRun();
+        results.add((
+          game.runnerLane,
+          game.distance,
+          game.forwardSpeed,
+          game.invulnerabilityRemaining,
+          result.score,
+          result.collectedCoins,
+          result.missionRewardCoins,
+        ));
+      }
     }
-    expect(free.display.value.remainingLives, 2);
-    expect(paid.runnerLane, free.runnerLane);
-    expect(paid.distance, free.distance);
-    expect(paid.forwardSpeed, free.forwardSpeed);
-    expect(
-      paid.display.value.remainingLives,
-      free.display.value.remainingLives,
-    );
-    expect(paid.invulnerabilityRemaining, free.invulnerabilityRemaining);
-    final freeResult = free.finishRun();
-    final paidResult = paid.finishRun();
-    expect(paidResult.score, freeResult.score);
-    expect(paidResult.collectedCoins, freeResult.collectedCoins);
-    expect(paidResult.missionRewardCoins, freeResult.missionRewardCoins);
+    expect(results, hasLength(1));
   });
 
   test('a large frame detects an obstacle between its endpoints', () {
@@ -67,11 +69,13 @@ void main() {
     if (lane < 0) game.swipeLeft();
     if (lane > 0) game.swipeRight();
 
+    final initialGap = game.chaserGap;
     final endTime = timeAtDistance(obstacle.hitbox.bottom + 0.5);
     game.update(endTime);
 
     expect(game.display.value.remainingLives, 2);
     expect(game.invulnerabilityRemaining, inExclusiveRange(1.0, 1.5));
+    expect(game.chaserGap, lessThan(initialGap));
   });
 
   test('crossing the middle lane hits an obstacle during the swipe', () {

@@ -1,3 +1,5 @@
+import 'dart:ui' show Image;
+
 enum CharacterRole { runner, chaser }
 
 enum MissionObjective { books, survival, distance, coins, powerUps }
@@ -106,6 +108,7 @@ class GameConfiguration {
     required Iterable<CollectibleDefinition> collectibles,
     required Iterable<MissionDefinition> missions,
     required this.gameplay,
+    this.collectibleImages = const {},
   }) : characters = List.unmodifiable(characters),
        collectibles = List.unmodifiable(collectibles),
        missions = List.unmodifiable(missions);
@@ -114,6 +117,7 @@ class GameConfiguration {
   final List<CollectibleDefinition> collectibles;
   final List<MissionDefinition> missions;
   final GameplayTuning gameplay;
+  final Map<String, Image> collectibleImages;
 
   CharacterDefinition freeCharacter(CharacterRole role) =>
       characters.firstWhere(
