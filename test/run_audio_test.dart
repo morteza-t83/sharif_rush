@@ -129,9 +129,81 @@ void main() {
     audio.dispose();
     await pumpEventQueue();
   });
+
+  test(
+    'music, power-ups and pickup voices do not take focus from each other',
+    () async {
+      final players = <_Player>[];
+      final audio = FlameRunAudio(
+        createPlayer: () {
+          final player = _Player(
+            onFocusRequested: () {
+              for (final other in players) {
+                // The Android plugin pauses on permanent focus loss without
+                // emitting a completion, so the pool still owns this voice.
+                other.active = false;
+              }
+            },
+          );
+          players.add(player);
+          return player;
+        },
+      );
+      addTearDown(() async {
+        audio.dispose();
+        await pumpEventQueue();
+      });
+
+      audio.setMusicEnabled(true);
+      audio.start(soundEffectsEnabled: true);
+      await pumpEventQueue();
+
+      final music = players.singleWhere(
+        (player) => player.file == 'campus-loop.ogg',
+      );
+      final pickups = players.where(
+        (player) => player.file == 'collection.wav',
+      );
+      final powerUps = players.where((player) => player.file == 'power-up.wav');
+
+      audio.play(RunSound.collection);
+      await pumpEventQueue();
+      expect(music.active, isTrue, reason: 'collection must not stop music');
+
+      audio.play(RunSound.powerUp);
+      audio.play(RunSound.collection);
+      audio.play(RunSound.collection);
+      await pumpEventQueue();
+      expect(music.active, isTrue);
+      expect(powerUps.where((player) => player.active), hasLength(1));
+      expect(pickups.where((player) => player.active), hasLength(3));
+
+      for (final player in pickups.where((player) => player.active)) {
+        player.complete();
+      }
+      await pumpEventQueue();
+      for (var pickup = 0; pickup < 8; pickup++) {
+        audio.play(RunSound.collection);
+      }
+      await pumpEventQueue();
+      expect(pickups.where((player) => player.active), hasLength(8));
+      expect(music.starts, 1);
+      expect(music.active, isTrue);
+    },
+  );
 }
 
 class _Player implements AudioPlayer {
+  _Player({this.onFocusRequested});
+
+  final void Function()? onFocusRequested;
+  AudioContextAndroid _androidContext = const AudioContextAndroid();
+
+  @override
+  Future<void> setAudioContext(AudioContext context) async {
+    _androidContext = context.android;
+  }
+
   final _complete = StreamController<void>.broadcast();
   var starts = 0;
   var sourceLoads = 0;
@@ -155,6 +227,9 @@ class _Player implements AudioPlayer {
 
   @override
   Future<void> resume() async {
+    if (!active && _androidContext.audioFocus != AndroidAudioFocus.none) {
+      onFocusRequested?.call();
+    }
     if (!active) starts++;
     active = true;
   }

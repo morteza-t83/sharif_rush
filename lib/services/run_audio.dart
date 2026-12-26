@@ -5,6 +5,12 @@ import 'package:flutter/foundation.dart';
 
 import '../models/run_state.dart';
 
+// AudioPlayer defaults to requesting Android audio focus per player. Losing
+// that focus pauses a voice without completing it, so all game players mix.
+final _mixingContext = AudioContextConfig(
+  focus: AudioContextConfigFocus.mixWithOthers,
+).build();
+
 abstract interface class RunAudio {
   void setMusicEnabled(bool enabled);
   void prepareEffects();
@@ -52,6 +58,7 @@ class FlameRunAudio implements RunAudio {
 
           final player = _music ??= _createPlayer();
           if (!_musicPrepared) {
+            await player.setAudioContext(_mixingContext);
             await player.setReleaseMode(ReleaseMode.loop);
             await player.setVolume(.45);
             await player.setSource(AssetSource(_musicFile));
@@ -161,6 +168,7 @@ class _EffectVoice {
   int _generation = 0;
 
   Future<void> _prepare() async {
+    await _player.setAudioContext(_mixingContext);
     await _player.setReleaseMode(ReleaseMode.stop);
     await _player.setVolume(.7);
     await _player.setSource(AssetSource(_file));
