@@ -19,12 +19,12 @@ class RunScreen extends StatefulWidget {
     super.key,
     required this.createGame,
     required this.profile,
-    this.createAudio = FlameRunAudio.new,
+    required this.audio,
   });
 
   final SharifRushGame Function() createGame;
   final ProfileState profile;
-  final RunAudio Function() createAudio;
+  final RunAudio audio;
 
   @override
   State<RunScreen> createState() => _RunScreenState();
@@ -32,14 +32,13 @@ class RunScreen extends StatefulWidget {
 
 class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   late SharifRushGame _game;
-  late final RunAudio _audio;
+  RunAudio get _audio => widget.audio;
   double? _swipeStartX;
   bool _settlementRequested = false;
 
   @override
   void initState() {
     super.initState();
-    _audio = widget.createAudio();
     _game = _newGame();
     WidgetsBinding.instance.addObserver(this);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
@@ -66,10 +65,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   void _startAudio() {
     final profile = widget.profile.profile;
-    _audio.start(
-      musicEnabled: profile.musicEnabled,
-      soundEffectsEnabled: profile.soundEffectsEnabled,
-    );
+    _audio.start(soundEffectsEnabled: profile.soundEffectsEnabled);
   }
 
   void _handlePhaseChange() {
@@ -146,7 +142,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _game.phase.removeListener(_handlePhaseChange);
     _game.onSound = null;
-    _audio.dispose();
+    _audio.reset();
     super.dispose();
   }
 

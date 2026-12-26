@@ -28,7 +28,9 @@ The project will implement all mandatory requirements in the assignment. A selec
 
 - Provide independent on/off controls for background music and sound effects.
 - Persist both preferences in the local player profile.
-- Pause gameplay audio when gameplay is paused or the app enters the background. Audio resumes according to user preferences only when gameplay resumes.
+- Play one continuous background music loop across app screens while the app is in the foreground and music is enabled. Suspend it when the app is inactive or backgrounded and resume from the same position when allowed.
+- Pause gameplay sound effects with the run. Resume them only on manual gameplay resume, and stop them when the run ends.
+- Provide immediate pickup feedback with overlapping effects within a bounded number of playback voices.
 - Separate volume sliders are outside the initial scope.
 
 ## Screens and interface content

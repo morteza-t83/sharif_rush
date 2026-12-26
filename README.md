@@ -20,4 +20,4 @@ See the [visual asset credits](docs/visual-assets.md) for artwork and bundled fo
 
 ## Gameplay audio
 
-Use **تنظیمات صدا** on the main menu to set music and sound effects independently. The game saves both choices in the local player profile. Gameplay audio follows the active run and waits for manual Resume after a pause or interruption. See [the audio asset inventory](assets/audio/README.md) for the current bundle and source status.
+Use **تنظیمات صدا** on the main menu to set music and sound effects independently. The game saves both choices in the local player profile. Background music continues across screens while the app is in the foreground. Gameplay effects follow the active run and wait for manual Resume after a pause or interruption. See [the audio asset inventory](assets/audio/README.md) for the current bundle and source status.

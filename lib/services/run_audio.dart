@@ -6,7 +6,9 @@ import 'package:flutter/foundation.dart';
 import '../models/run_state.dart';
 
 abstract interface class RunAudio {
-  void start({required bool musicEnabled, required bool soundEffectsEnabled});
+  void setMusicEnabled(bool enabled);
+  void prepareEffects();
+  void start({required bool soundEffectsEnabled});
   void pause();
   void reset();
   void play(RunSound sound);
@@ -14,113 +16,220 @@ abstract interface class RunAudio {
 }
 
 class FlameRunAudio implements RunAudio {
-  AudioPlayer? _music;
-  AudioPlayer? _effects;
-  Future<void> _commands = Future.value();
-  bool _musicStarted = false;
-  bool _effectsEnabled = false;
-  int _playbackGeneration = 0;
+  FlameRunAudio({AudioPlayer Function()? createPlayer})
+    : _createPlayer = createPlayer ?? _newPlayer;
 
-  AudioPlayer _createPlayer() =>
-      AudioPlayer()..audioCache = FlameAudio.audioCache;
+  static const _musicFile = 'campus-loop.ogg';
+  static const _effectFiles = {
+    RunSound.collection: 'collection.wav',
+    RunSound.damage: 'damage.wav',
+    RunSound.powerUp: 'power-up.wav',
+  };
+
+  final AudioPlayer Function() _createPlayer;
+  final _voices = <RunSound, List<_EffectVoice>>{};
+  AudioPlayer? _music;
+  Future<void> _musicCommand = Future.value();
+  bool _musicEnabled = false;
+  bool _musicPrepared = false;
+  bool _effectsEnabled = false;
+
+  static AudioPlayer _newPlayer() => AudioPlayer()
+    ..audioCache = FlameAudio.audioCache
+    ..positionUpdater = null;
 
   @override
-  void start({required bool musicEnabled, required bool soundEffectsEnabled}) {
-    _effectsEnabled = soundEffectsEnabled;
-    final generation = _playbackGeneration;
-    _enqueue(() async {
-      if (generation != _playbackGeneration) return;
-      await Future.wait([
-        if (musicEnabled) _startMusic(generation),
-        if (soundEffectsEnabled && _effects?.state == PlayerState.paused)
-          _effects!.resume(),
-      ]);
-    });
+  void setMusicEnabled(bool enabled) {
+    if (_musicEnabled == enabled) return;
+    _musicEnabled = enabled;
+    _musicCommand = _musicCommand
+        .then((_) async {
+          if (_musicEnabled != enabled) return;
+          if (!enabled) {
+            if (_musicPrepared) await _music!.pause();
+            return;
+          }
+
+          final player = _music ??= _createPlayer();
+          if (!_musicPrepared) {
+            await player.setReleaseMode(ReleaseMode.loop);
+            await player.setVolume(.45);
+            await player.setSource(AssetSource(_musicFile));
+            _musicPrepared = true;
+          }
+          if (_musicEnabled) await player.resume();
+        })
+        .catchError(_reportAudioFailure);
   }
 
-  Future<void> _startMusic(int generation) async {
-    if (_musicStarted) {
-      await _music!.resume();
+  @override
+  void prepareEffects() {
+    if (_voices.isNotEmpty) return;
+    for (final entry in _effectFiles.entries) {
+      // A dense group and magnet attraction can overlap. Reserve eight
+      // collection voices and keep damage/power-up capacity independent.
+      final voiceCount = entry.key == RunSound.collection ? 8 : 2;
+      final voices = _voices[entry.key] = [];
+      for (var index = 0; index < voiceCount; index++) {
+        // Load the asset into Flame's shared cache before the other voices
+        // open the same file.
+        voices.add(
+          _EffectVoice(
+            _createPlayer(),
+            entry.value,
+            after: voices.firstOrNull?.ready,
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  void start({required bool soundEffectsEnabled}) {
+    if (!soundEffectsEnabled) {
+      reset();
       return;
     }
-    const file = 'campus-loop.ogg';
-    await FlameAudio.audioCache.load(file);
-    if (generation != _playbackGeneration) return;
-    final player = _music ??= _createPlayer();
-    await player.setReleaseMode(ReleaseMode.loop);
-    if (generation != _playbackGeneration) return;
-    await player.play(AssetSource(file), volume: .45);
-    _musicStarted = true;
+
+    _effectsEnabled = true;
+    prepareEffects();
+    for (final voice in _voices.values.expand((voices) => voices)) {
+      voice.resume();
+    }
   }
 
   @override
   void pause() {
-    _disablePlayback();
-    _enqueue(() async {
-      await Future.wait([
-        if (_musicStarted) _music!.pause(),
-        if (_effects?.state == PlayerState.playing) _effects!.pause(),
-      ]);
-    });
+    _effectsEnabled = false;
+    for (final voice in _voices.values.expand((voices) => voices)) {
+      voice.pause();
+    }
   }
 
   @override
   void reset() {
-    _disablePlayback();
-    _enqueue(() async {
-      _musicStarted = false;
-      await Future.wait([
-        if (_music case final player?) player.stop(),
-        if (_effects case final player?) player.stop(),
-      ]);
-    });
+    _effectsEnabled = false;
+    for (final voice in _voices.values.expand((voices) => voices)) {
+      voice.reset();
+    }
   }
 
   @override
   void play(RunSound sound) {
     if (!_effectsEnabled) return;
-    final generation = _playbackGeneration;
-    _enqueue(() async {
-      if (!_effectsEnabled || generation != _playbackGeneration) return;
-      final file = switch (sound) {
-        RunSound.collection => 'collection.wav',
-        RunSound.damage => 'damage.wav',
-        RunSound.powerUp => 'power-up.wav',
-      };
-      await FlameAudio.audioCache.load(file);
-      if (generation != _playbackGeneration) return;
-      final player = _effects ??= _createPlayer();
-      await player.play(AssetSource(file), volume: .7);
-    });
+    final voices = _voices[sound]!;
+    final available = voices.indexWhere((voice) => voice.tryPlay());
+    if (available >= 0) voices.add(voices.removeAt(available));
   }
 
   @override
   void dispose() {
-    _disablePlayback();
-    _enqueue(() async {
-      await Future.wait([
-        if (_music case final player?) player.dispose(),
-        if (_effects case final player?) player.dispose(),
-      ]);
-      _music = null;
-      _effects = null;
-    });
-  }
-
-  void _disablePlayback() {
+    setMusicEnabled(false);
+    unawaited(
+      _musicCommand
+          .then((_) => _music?.dispose())
+          .catchError(_reportAudioFailure),
+    );
+    for (final voice in _voices.values.expand((voices) => voices)) {
+      voice.dispose();
+    }
+    _voices.clear();
     _effectsEnabled = false;
-    _playbackGeneration++;
+  }
+}
+
+class _EffectVoice {
+  _EffectVoice(this._player, this._file, {Future<void>? after}) {
+    _complete = _player.onPlayerComplete.listen((_) {
+      if (!_resetting) _reserved = false;
+    });
+    ready = (after ?? Future<void>.value())
+        .then((_) => _prepare())
+        .catchError(_reportAudioFailure);
+    _command = ready;
   }
 
-  // Keep platform commands ordered across rapid run and lifecycle transitions.
-  // Stop commands invalidate pending cues, including contacts in the final frame.
-  void _enqueue(Future<void> Function() command) {
-    _commands = _commands.then((_) => command()).catchError((
-      Object error,
-      StackTrace stack,
-    ) {
-      debugPrint('Run audio unavailable: $error');
-    });
-    unawaited(_commands);
+  final AudioPlayer _player;
+  final String _file;
+  late final StreamSubscription<void> _complete;
+  late final Future<void> ready;
+  late Future<void> _command;
+  bool _prepared = false;
+  bool _reserved = false;
+  bool _paused = false;
+  bool _resetting = false;
+  int _generation = 0;
+
+  Future<void> _prepare() async {
+    await _player.setReleaseMode(ReleaseMode.stop);
+    await _player.setVolume(.7);
+    await _player.setSource(AssetSource(_file));
+    _prepared = true;
   }
+
+  bool tryPlay() {
+    if (_reserved || _resetting) return false;
+    _reserved = true;
+    final generation = _generation;
+    _enqueue(() async {
+      try {
+        if (generation != _generation) return;
+        if (!_prepared) await _prepare();
+        if (generation == _generation && !_paused) await _player.resume();
+      } catch (_) {
+        _reserved = false;
+        rethrow;
+      }
+    });
+    return true;
+  }
+
+  void pause() {
+    _paused = true;
+    if (_reserved) _enqueue(_player.pause);
+  }
+
+  void resume() {
+    if (!_paused) return;
+    _paused = false;
+    if (_reserved && !_resetting) {
+      _enqueue(() async {
+        if (_reserved && !_paused) await _player.resume();
+      });
+    }
+  }
+
+  void reset() {
+    _generation++;
+    _paused = false;
+    if (!_reserved || _resetting) return;
+    _resetting = true;
+    _enqueue(() async {
+      try {
+        await _player.stop();
+      } finally {
+        _resetting = false;
+        _reserved = false;
+      }
+    });
+  }
+
+  void dispose() {
+    _generation++;
+    _enqueue(() async {
+      await _complete.cancel();
+      await _player.dispose();
+    });
+  }
+
+  // Commands only serialize a single voice's setup and lifecycle. A new
+  // effect never waits for a previous effect to finish.
+  void _enqueue(Future<void> Function() action) {
+    _command = _command.then((_) => action()).catchError(_reportAudioFailure);
+    unawaited(_command);
+  }
+}
+
+void _reportAudioFailure(Object error) {
+  debugPrint('Game audio unavailable: $error');
 }

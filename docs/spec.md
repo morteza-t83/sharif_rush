@@ -55,7 +55,7 @@ Build a portrait Android game with three lanes, stylized 2D pseudo-3D campus gra
 43. As a player, I want visible mission progress and one reward per completed mission, so that I can understand what I have earned.
 44. As a player, I want mission rewards to increase my permanent coin balance, so that completing missions helps unlock characters.
 45. As a competitive player, I want mission rewards excluded from score and leaderboard ranking, so that random mission selection does not distort records.
-46. As a player, I want to pause the run, so that movement, gameplay timers, animation, and gameplay audio freeze while I take a break.
+46. As a player, I want to pause the run, so that movement, gameplay timers, animation, and gameplay effects freeze while I take a break.
 47. As a player, I want to resume manually, so that I can continue from the same paused position and state.
 48. As a player, I want gameplay to pause when the app enters the background, so that calls and interruptions do not cause unexpected damage.
 49. As a player, I want to remain paused after returning to the app, so that I decide when to resume.
@@ -111,7 +111,7 @@ Build a portrait Android game with three lanes, stylized 2D pseudo-3D campus gra
 - A local player profile stores permanent coin balance, unlocked character IDs, selected runner/chaser IDs, leaderboard, and separate music and sound-effect preferences as one JSON document. Use typed models. Run state is transient; run score and speed are derived, and logical positions belong to individual components. Do not restore an interrupted run after an app relaunch.
 - Persist the updated profile as a single logical change. Confirm purchase only on successful save, retain the previous confirmed state on failure, and keep an unsaved settlement pending in memory for retry. Serialize conflicting profile updates and ensure retrying cannot duplicate credits, records, or purchases.
 - Load bundled JSON definitions for characters, collectibles, missions, and gameplay parameters at startup. Validate values, stable and unique identifiers, and asset references before converting to typed Dart models. Keep initial gameplay, probability, reward, price, visual, and timing parameters adjustable after testing.
-- Use a coherent stylized 2D campus art style, parallax backgrounds, readable RTL UI, music and sound effects, and meaningful collection, damage, power-up, and chaser feedback. Pause gameplay audio alongside gameplay, and persist separate on/off preferences through a simple main-menu dialog.
+- Use a coherent stylized 2D campus art style, parallax backgrounds, readable RTL UI, music and sound effects, and meaningful collection, damage, power-up, and chaser feedback. Keep one background music loop across app screens while the app is foregrounded and music is enabled. Pause gameplay sound effects alongside gameplay and allow pickup cues to overlap. Persist separate on/off preferences through a simple main-menu dialog.
 - Deliver an offline, release-buildable Android application with the assignment's acceptance criteria, release APK, source and dependencies, project README or PDF, maximum 60-second MP4 demonstration, and source/license attribution for external assets. Follow the assignment rules for submission via Quera and real-person likeness consent.
 
 ## Testing Decisions

@@ -10,7 +10,7 @@ import '../services/run_audio.dart';
 import 'bootstrap.dart';
 import 'run_screen.dart';
 
-class SharifRushApp extends StatelessWidget {
+class SharifRushApp extends StatefulWidget {
   const SharifRushApp({
     super.key,
     this.data,
@@ -18,16 +18,69 @@ class SharifRushApp extends StatelessWidget {
     this.createAudio = FlameRunAudio.new,
   });
 
-  static const _shopRoute = '/shop';
-  static const _playRoute = '/play';
-  static const _leaderboardRoute = '/leaderboard';
   final AppData? data;
   final RunAudio Function() createAudio;
   final SharifRushGame Function(GameConfiguration) createGame;
 
   @override
+  State<SharifRushApp> createState() => _SharifRushAppState();
+}
+
+class _SharifRushAppState extends State<SharifRushApp>
+    with WidgetsBindingObserver {
+  static const _shopRoute = '/shop';
+  static const _playRoute = '/play';
+  static const _leaderboardRoute = '/leaderboard';
+
+  late final RunAudio _audio;
+  bool _musicPlaying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _audio = widget.createAudio();
+    WidgetsBinding.instance.addObserver(this);
+    widget.data?.profile.addListener(_syncAudio);
+    _syncAudio();
+  }
+
+  @override
+  void didUpdateWidget(SharifRushApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data?.profile == widget.data?.profile) return;
+    oldWidget.data?.profile.removeListener(_syncAudio);
+    widget.data?.profile.addListener(_syncAudio);
+    _syncAudio();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _syncAudio();
+
+  void _syncAudio() {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    final foreground =
+        lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    final profile = widget.data?.profile.profile;
+    final playing = foreground && (profile?.musicEnabled ?? false);
+    if (foreground && (profile?.soundEffectsEnabled ?? false)) {
+      _audio.prepareEffects();
+    }
+    if (playing == _musicPlaying) return;
+    _musicPlaying = playing;
+    _audio.setMusicEnabled(playing);
+  }
+
+  @override
+  void dispose() {
+    widget.data?.profile.removeListener(_syncAudio);
+    WidgetsBinding.instance.removeObserver(this);
+    _audio.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final appData = data;
+    final appData = widget.data;
     return MaterialApp(
       title: 'دوندگی شریف',
       debugShowCheckedModeBanner: false,
@@ -59,8 +112,8 @@ class SharifRushApp extends StatelessWidget {
               LeaderboardScreen(profile: appData.profile),
         if (appData != null)
           _playRoute: (context) => RunScreen(
-            createGame: () => createGame(appData.configuration),
-            createAudio: createAudio,
+            createGame: () => widget.createGame(appData.configuration),
+            audio: _audio,
             profile: appData.profile,
           ),
       },
