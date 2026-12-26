@@ -64,6 +64,7 @@ flutter:
   assets:
     - assets/config/
     - assets/images/
+    - assets/audio/
 
   fonts:
     - family: Vazirmatn

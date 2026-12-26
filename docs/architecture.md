@@ -36,6 +36,8 @@ Score is derived directly from `RunState`. Profile management handles run settle
 
 The run screen observes the coordinator's run phase to display the HUD, pause options, or game-over results with a Flutter capture animation. The capture uses the selected appearances while the Flame scene remains frozen. App lifecycle interruptions pause the Flame loop through the coordinator. Returning to the foreground leaves the phase paused until Resume. The run route handles Android Back and exit confirmation, while the main-menu route uses normal platform Back behavior.
 
+The app owns the background music player across routes and responds to the saved preference and app lifecycle. The run screen controls gameplay effects through the same audio service. Effects use preloaded, reusable playback voices with independent capacity for collection, damage, and power-ups. A cue starts on a free voice as it arrives, with no deferred playback when every voice for that cue is busy. Music and effects share an audio context that mixes playback without requesting Android audio focus per player.
+
 The run screen requests settlement once per run at GameOver, before starting a replacement run, or when the run route returns to the main menu. The coordinator freezes the run and returns the same immutable result for repeated requests. Profile management queues these results in recording order and updates the confirmed balance and leaderboard only after a successful save. Failed results stay in memory and can be retried from GameOver or the main menu.
 
 ## Track projection

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/persian_digits.dart';
 import '../../app/settlement_save_notice.dart';
 import '../../state/profile_state.dart';
+import 'audio_settings_dialog.dart';
 
 class MainMenu extends StatelessWidget {
   const MainMenu({
@@ -71,6 +72,13 @@ class MainMenu extends StatelessWidget {
                   OutlinedButton(
                     onPressed: () => onShop(context),
                     child: const Text('فروشگاه'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => AudioSettingsDialog(profile: profile),
+                    ),
+                    child: const Text('تنظیمات صدا'),
                   ),
                 ],
               ),

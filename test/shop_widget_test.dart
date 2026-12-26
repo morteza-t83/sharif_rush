@@ -10,6 +10,7 @@ import 'package:sharif_rush/models/run_state.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
 import 'package:sharif_rush/state/profile_state.dart';
 
+import 'support/recording_audio.dart';
 import 'support/test_profile_store.dart';
 
 void main() {
@@ -28,7 +29,9 @@ void main() {
         return (configuration: configuration, profile: profile);
       }))!;
       addTearDown(data.profile.dispose);
-      await tester.pumpWidget(SharifRushApp(data: data));
+      await tester.pumpWidget(
+        SharifRushApp(data: data, createAudio: RecordingAudio.new),
+      );
       await tester.tap(find.text('فروشگاه'));
       await tester.pumpAndSettle();
 

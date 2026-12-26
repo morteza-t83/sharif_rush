@@ -22,6 +22,7 @@ import 'package:sharif_rush/services/configuration_loader.dart';
 import 'package:sharif_rush/state/profile_state.dart';
 
 import 'support/changed_bundle.dart';
+import 'support/recording_audio.dart';
 import 'support/test_profile_store.dart';
 
 void main() {
@@ -339,11 +340,19 @@ void main() {
     });
     final data = (await tester.runAsync(loadAppData))!;
     addTearDown(data.profile.dispose);
-    await tester.pumpWidget(SharifRushApp(data: data, createGame: _seededGame));
+    final audio = RecordingAudio();
+    await tester.pumpWidget(
+      SharifRushApp(
+        data: data,
+        createGame: _seededGame,
+        createAudio: () => audio,
+      ),
+    );
     await tester.pumpAndSettle();
 
     final title = find.text('دوندگی شریف');
     expect(title, findsOneWidget);
+    expect(audio.music, [true]);
     expect(Directionality.of(tester.element(title)), TextDirection.rtl);
     expect(find.text('برای تغییر مسیر، به چپ یا راست بکشید.'), findsOneWidget);
     expect(find.text('بهترین امتیاز: ۱۲۰'), findsOneWidget);
@@ -414,6 +423,8 @@ void main() {
     Navigator.of(tester.element(gameView)).pop();
     await tester.pumpAndSettle();
     expect(title, findsOneWidget);
+    expect(audio.transitions.last, 'reset');
+    expect(audio.music, [true]);
     expect(data.profile.profile.leaderboard, hasLength(2));
     expect(data.profile.profile.coinBalance, 75 + abandonedCoins);
 
@@ -430,6 +441,8 @@ void main() {
     _runIntoObstacles(freshGame);
     await tester.pump();
     expect(find.text('پایان بازی'), findsOneWidget);
+    expect(audio.transitions.last, 'reset');
+    expect(audio.music, [true]);
     final semantics = tester.ensureSemantics();
     await tester.pump();
     try {
@@ -514,7 +527,13 @@ void main() {
     addTearDown(data.profile.dispose);
     final ready = Completer<void>();
     final game = _LoadingGame(data.configuration, ready.future);
-    await tester.pumpWidget(SharifRushApp(data: data, createGame: (_) => game));
+    await tester.pumpWidget(
+      SharifRushApp(
+        data: data,
+        createGame: (_) => game,
+        createAudio: RecordingAudio.new,
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('شروع'));
@@ -540,7 +559,30 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final data = (await tester.runAsync(loadAppData))!;
     addTearDown(data.profile.dispose);
-    await tester.pumpWidget(SharifRushApp(data: data, createGame: _seededGame));
+    final audio = RecordingAudio();
+    await tester.pumpWidget(
+      SharifRushApp(
+        data: data,
+        createGame: _seededGame,
+        createAudio: () => audio,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('تنظیمات صدا'));
+    await tester.pumpAndSettle();
+    final music = find.widgetWithText(SwitchListTile, 'موسیقی');
+    final effects = find.widgetWithText(SwitchListTile, 'جلوه‌های صوتی');
+    expect(Directionality.of(tester.element(music)), TextDirection.rtl);
+    await tester.tap(music);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(music).value, isFalse);
+    expect(tester.widget<SwitchListTile>(effects).value, isTrue);
+    expect(audio.music, [true, false]);
+    await tester.tap(music);
+    await tester.pumpAndSettle();
+    expect(audio.music, [true, false, true]);
+    await tester.tap(find.text('بستن'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('شروع'));
@@ -549,7 +591,9 @@ void main() {
     final gameView = find.byType(GameWidget<SharifRushGame>);
     final game = tester.widget<GameWidget<SharifRushGame>>(gameView).game!;
     await tester.pump();
+    expect(audio.transitions, [true]);
     _collectFirstItem(game);
+    expect(audio.sounds, contains(RunSound.collection));
     final elapsed = game.elapsedTime;
     final distance = game.distance;
     final lane = game.runnerLane;
@@ -560,6 +604,8 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     final resume = find.text('ادامه');
     expect(resume, findsOneWidget);
+    expect(audio.transitions, [true, 'pause']);
+    expect(audio.music, [true, false, true, false, true]);
     expect(Directionality.of(tester.element(resume)), TextDirection.rtl);
     expect(game.elapsedTime, elapsed);
     expect(game.distance, distance);
@@ -570,6 +616,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(game.elapsedTime, greaterThan(elapsed));
+    expect(audio.transitions, [true, 'pause', true]);
     expect(
       tester.widget<GameWidget<SharifRushGame>>(gameView).game,
       same(game),
@@ -609,7 +656,13 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final data = (await tester.runAsync(loadAppData))!;
     addTearDown(data.profile.dispose);
-    await tester.pumpWidget(SharifRushApp(data: data, createGame: _seededGame));
+    await tester.pumpWidget(
+      SharifRushApp(
+        data: data,
+        createGame: _seededGame,
+        createAudio: RecordingAudio.new,
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('شروع'));
@@ -682,7 +735,13 @@ void main() {
       return ((configuration: configuration, profile: profile), store);
     }))!;
     addTearDown(data.profile.dispose);
-    await tester.pumpWidget(SharifRushApp(data: data, createGame: _seededGame));
+    await tester.pumpWidget(
+      SharifRushApp(
+        data: data,
+        createGame: _seededGame,
+        createAudio: RecordingAudio.new,
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('شروع'));

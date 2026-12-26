@@ -67,6 +67,8 @@ class SharifRushGame extends FlameGame {
     _extendTrack(0);
   }
 
+  ValueChanged<RunSound>? onSound;
+
   static const _collectionFlashSeconds = .3;
   final RunState _run;
   final Map<String, Image> _collectibleImages;
@@ -331,7 +333,12 @@ class SharifRushGame extends FlameGame {
       collectThrough(damageTime);
       final shielded = _powerUps.consumeShield();
       _health.applyImpact(obstacle.object, damageTime, shielded: shielded);
-      if (shielded) _showFeedback(PickupFeedback.shieldConsumed, damageTime);
+      if (shielded) {
+        _showFeedback(PickupFeedback.shieldConsumed, damageTime);
+        onSound?.call(RunSound.powerUp);
+      } else {
+        onSound?.call(RunSound.damage);
+      }
       if (isGameOver) return damageTime;
     }
     collectThrough(end);
@@ -349,6 +356,7 @@ class SharifRushGame extends FlameGame {
     final kind = item.placement.powerUp;
     if (kind == null) {
       _run.collectedCoins += item.coinValue;
+      onSound?.call(RunSound.collection);
       if (item.placement.definition?.id == 'book') _run.collectedBooks++;
       _collectionFlashUntil = max(
         _collectionFlashUntil,
@@ -358,6 +366,7 @@ class SharifRushGame extends FlameGame {
       return;
     }
     _powerUps.activate(kind, time);
+    onSound?.call(RunSound.powerUp);
     _run.powerUpActivations++;
     _showFeedback(switch (kind) {
       PowerUpKind.shield => PickupFeedback.shieldActivated,

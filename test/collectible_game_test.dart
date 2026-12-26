@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sharif_rush/game/sharif_rush_game.dart';
 import 'package:sharif_rush/game/track/track_section.dart';
 import 'package:sharif_rush/models/game_configuration.dart';
+import 'package:sharif_rush/models/run_state.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
 
 import 'support/changed_bundle.dart';
@@ -63,9 +64,12 @@ void main() {
       ],
     );
     addTearDown(game.onDispose);
+    final sounds = <RunSound>[];
+    game.onSound = sounds.add;
     game.swipeRight();
     game.update(8);
     expect(game.isGameOver, isTrue);
+    expect(sounds, [RunSound.collection, RunSound.damage]);
     expect(game.finishRun().missionRewardCoins, 125);
     expect(game.finishRun().score, 58);
   });
@@ -107,9 +111,12 @@ void main() {
     final game = await courseWithPickup(front: 38.75, powerUpChance: 1);
     addTearDown(game.onDispose);
     game.update(4.71 - game.elapsedTime);
+    final sounds = <RunSound>[];
+    game.onSound = sounds.add;
     game.swipeRight();
     game.update(.0901);
     expect(game.display.value.remainingLives, 1);
+    expect(sounds, [RunSound.powerUp, RunSound.powerUp]);
     expect(game.invulnerabilityRemaining, closeTo(1.4999, 1e-8));
     expect(game.display.value.collectedCoins, 0);
   });
