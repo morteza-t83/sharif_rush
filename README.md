@@ -28,9 +28,21 @@ A group spawns every 1.5–3 active seconds with 1–4 pickup slots. Each group 
 
 - **Movement.** A swipe adjusts the previous target by one lane and clamps it to the three-lane course. The runner moves continuously toward that target at one lane per 0.2 active seconds. On-screen positions and scale come from a shared perspective projection.
 - **Collisions.** Flame sweeps rectangular hitboxes in logical track coordinates across the frame. Contacts are processed in time order, with pickups first at an exact tie. A damaging hit costs one life and triggers 1.5 active seconds of blinking invulnerability. A resolved obstacle cannot damage again. A fatal hit stops simulation and scoring at impact.
-- **Fair spawning.** Each obstacle section reserves a safe lane. During the opening, spacing accounts for section clearance, 0.6 seconds of reaction time, lane travel, and 0.15–0.75 seconds of random extra time. Later, the cadence checks the longest obstacle's actual rear edge and preserves the reaction time, lane travel, and 0.15-second minimum extra gap. Each previously open lane has a reachable exit in the next cadence row. Pickup placement checks neighboring obstacles and available travel time.
-- **Difficulty.** Forward speed is `min(8 + 0.1 × active seconds, 20)` meters per second. It reaches 20 m/s at 120 active seconds. Obstacle cadence continues progressing through 210 active seconds, with safe spacing able to delay any row. Longer campus barriers occupy more track at higher difficulty. At top speed the obstacle preview extends from 145 to 197 meters, with full opacity to 130 meters.
+- **Pickup placement.** The spawner checks neighboring obstacles and available lane travel time.
+- **Difficulty.** Forward speed is `min(8 + 0.1 × active seconds, 20)` meters per second. It reaches 20 m/s at 120 active seconds. At top speed the obstacle preview extends from 145 to 197 meters, with full opacity to 130 meters.
 - **Persistence.** A single JSON player profile in `shared_preferences` stores permanent coins, the ten highest positive scores, unlocked and selected characters, and audio preferences. The first leaderboard entry gives the best score. Game over, restart, and return to menu settle the run once, saving earned coins and the record together. In-progress runs live in memory. An unreadable profile can be retried or archived on the device before creating a fresh profile with explicit confirmation.
+
+## Obstacle Generation Algorithm
+
+1. **Set the difficulty.** Each new row uses the previous row's predicted first-contact time on the active run clock. Progress is zero through 30 seconds, rises linearly to one at 210 seconds, and stays there. This lets obstacle difficulty keep increasing after forward speed reaches its cap.
+2. **Choose the lanes.** Pick one of the three lanes uniformly to reserve as safe. Shuffle the other two lanes, then choose one or two of them with equal probability. Place one obstacle in each chosen lane. A one-obstacle row leaves a second lane open.
+3. **Calculate clearance.** Convert the previous section's end plus the runner's 0.35 m half-length to the time when the runner's rear clears that end. In the opening, the section runs for 4 m. Once progress is positive, it ends at the farthest obstacle's rear edge. The first row starts with a clearance time of zero and the center lane as the previous safe lane.
+4. **Schedule the next row.** During the opening, add 0.6 seconds of reaction time, 0.2 seconds per lane between the reserved safe lanes, and a random 0.15–0.75 seconds to the clearance time. Once progress is positive, compute each previously open lane's distance in lanes to its nearest new opening. Budget for the largest of those distances and the reserved-to-reserved distance. The earliest safe contact time is then the clearance time plus 0.6 seconds, 0.2 seconds per budgeted lane, and 0.15 seconds of extra gap. The cadence target is the previous contact time plus an interval that shrinks linearly from 1.70 to 1.14 seconds, with uniform jitter of ±0.08 seconds. Use the later of the earliest safe contact time and the cadence target.
+5. **Place the obstacles.** Convert the scheduled time to distance using the accelerating, capped speed curve, then add 0.35 m to account for the runner's front. For each blocked lane, choose uniformly among a traffic cone (0.8 m long), a recycling bin (1.0 m), and a delivery crate (1.4 m). Once progress is positive, replace each choice independently with a 3.2 m campus barrier with probability `0.70 × progress`. In the opening, shift the row's shared front edge forward by a random offset up to 4 m minus the obstacle length for a single obstacle, or up to 2.6 m for two. Later rows place the shared front edge at the scheduled distance. Record the actual row contact time for the next iteration.
+
+The reserved lanes form a traversable route from the starting center lane. Every transition on that route has time for reaction and the required lane changes after clearing the previous section. Once cadence scheduling begins, the same time budget also guarantees a reachable exit from every open lane in the previous row.
+
+See the [obstacle generator](lib/game/systems/obstacle_section_generator.dart), [difficulty system](lib/game/systems/difficulty_system.dart), and [gameplay tuning](assets/config/gameplay.json).
 
 ## Project structure
 
@@ -57,12 +69,6 @@ flutter build apk --release --no-pub
 ```
 
 Install `build/app/outputs/flutter-apk/app-release.apk` on an Android device. The course build uses the Android debug signing key with release compilation. APKs signed with a different key require a separate installation. The existing GitHub release workflow publishes the APK after releases on `master`.
-
-## Submission package
-
-Use the source ZIP and `app-release.apk` from the same commit. The **Submission build** workflow attaches both as a workflow artifact for pull requests and manual runs. To package locally, work from a clean checkout, run `flutter clean` before building, and create the source archive with `git archive --format=zip --prefix=sharif-rush/ -o sharif-rush-source.zip HEAD`. The archive contains the lockfile and bundled assets and excludes generated build output.
-
-Include the GitHub repository link and the demo link with the Quera submission. The demo must be an MP4 of at most 60 seconds covering the menu, lane changes, a pickup, damage, pause and resume, and game over. See the [original assignment](docs/assignment.md) for the complete submission rules.
 
 ## Asset credits
 
