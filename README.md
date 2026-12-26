@@ -17,3 +17,7 @@ For help getting started with Flutter development, view the
 samples, guidance on mobile development, and a full API reference.
 
 See the [visual asset credits](docs/visual-assets.md) for artwork and bundled font licensing.
+
+## Gameplay audio
+
+Use **تنظیمات صدا** on the main menu to set music and sound effects independently. The game saves both choices in the local player profile. Gameplay audio follows the active run and waits for manual Resume after a pause or interruption. See [the audio asset inventory](assets/audio/README.md) for the current bundle and source status.

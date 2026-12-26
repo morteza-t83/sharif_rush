@@ -19,6 +19,7 @@ import 'package:sharif_rush/game/sharif_rush_game.dart';
 import 'package:sharif_rush/models/game_configuration.dart';
 import 'package:sharif_rush/models/run_state.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
+import 'package:sharif_rush/services/run_audio.dart';
 import 'package:sharif_rush/state/profile_state.dart';
 
 import 'support/changed_bundle.dart';
@@ -339,7 +340,18 @@ void main() {
     });
     final data = (await tester.runAsync(loadAppData))!;
     addTearDown(data.profile.dispose);
-    await tester.pumpWidget(SharifRushApp(data: data, createGame: _seededGame));
+    final audioSessions = <_RecordingAudio>[];
+    await tester.pumpWidget(
+      SharifRushApp(
+        data: data,
+        createGame: _seededGame,
+        createAudio: () {
+          final audio = _RecordingAudio();
+          audioSessions.add(audio);
+          return audio;
+        },
+      ),
+    );
     await tester.pumpAndSettle();
 
     final title = find.text('دوندگی شریف');
@@ -414,6 +426,7 @@ void main() {
     Navigator.of(tester.element(gameView)).pop();
     await tester.pumpAndSettle();
     expect(title, findsOneWidget);
+    expect(audioSessions.single.transitions.last, 'dispose');
     expect(data.profile.profile.leaderboard, hasLength(2));
     expect(data.profile.profile.coinBalance, 75 + abandonedCoins);
 
@@ -430,6 +443,7 @@ void main() {
     _runIntoObstacles(freshGame);
     await tester.pump();
     expect(find.text('پایان بازی'), findsOneWidget);
+    expect(audioSessions.last.transitions.last, 'reset');
     final semantics = tester.ensureSemantics();
     await tester.pump();
     try {
@@ -514,7 +528,13 @@ void main() {
     addTearDown(data.profile.dispose);
     final ready = Completer<void>();
     final game = _LoadingGame(data.configuration, ready.future);
-    await tester.pumpWidget(SharifRushApp(data: data, createGame: (_) => game));
+    await tester.pumpWidget(
+      SharifRushApp(
+        data: data,
+        createGame: (_) => game,
+        createAudio: _RecordingAudio.new,
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('شروع'));
@@ -540,7 +560,26 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final data = (await tester.runAsync(loadAppData))!;
     addTearDown(data.profile.dispose);
-    await tester.pumpWidget(SharifRushApp(data: data, createGame: _seededGame));
+    final audio = _RecordingAudio();
+    await tester.pumpWidget(
+      SharifRushApp(
+        data: data,
+        createGame: _seededGame,
+        createAudio: () => audio,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('تنظیمات صدا'));
+    await tester.pumpAndSettle();
+    final music = find.widgetWithText(SwitchListTile, 'موسیقی');
+    final effects = find.widgetWithText(SwitchListTile, 'جلوه‌های صوتی');
+    expect(Directionality.of(tester.element(music)), TextDirection.rtl);
+    await tester.tap(music);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(music).value, isFalse);
+    expect(tester.widget<SwitchListTile>(effects).value, isTrue);
+    await tester.tap(find.text('بستن'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('شروع'));
@@ -549,7 +588,9 @@ void main() {
     final gameView = find.byType(GameWidget<SharifRushGame>);
     final game = tester.widget<GameWidget<SharifRushGame>>(gameView).game!;
     await tester.pump();
+    expect(audio.transitions, [(false, true)]);
     _collectFirstItem(game);
+    expect(audio.sounds, contains(RunSound.collection));
     final elapsed = game.elapsedTime;
     final distance = game.distance;
     final lane = game.runnerLane;
@@ -560,6 +601,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     final resume = find.text('ادامه');
     expect(resume, findsOneWidget);
+    expect(audio.transitions, [(false, true), 'pause']);
     expect(Directionality.of(tester.element(resume)), TextDirection.rtl);
     expect(game.elapsedTime, elapsed);
     expect(game.distance, distance);
@@ -570,6 +612,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(game.elapsedTime, greaterThan(elapsed));
+    expect(audio.transitions, [(false, true), 'pause', (false, true)]);
     expect(
       tester.widget<GameWidget<SharifRushGame>>(gameView).game,
       same(game),
@@ -609,7 +652,13 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final data = (await tester.runAsync(loadAppData))!;
     addTearDown(data.profile.dispose);
-    await tester.pumpWidget(SharifRushApp(data: data, createGame: _seededGame));
+    await tester.pumpWidget(
+      SharifRushApp(
+        data: data,
+        createGame: _seededGame,
+        createAudio: _RecordingAudio.new,
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('شروع'));
@@ -682,7 +731,13 @@ void main() {
       return ((configuration: configuration, profile: profile), store);
     }))!;
     addTearDown(data.profile.dispose);
-    await tester.pumpWidget(SharifRushApp(data: data, createGame: _seededGame));
+    await tester.pumpWidget(
+      SharifRushApp(
+        data: data,
+        createGame: _seededGame,
+        createAudio: _RecordingAudio.new,
+      ),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('شروع'));
@@ -836,4 +891,26 @@ Future<Uint8List> _renderGamePixels(
 Future<Uint8List> _imagePixels(ui.Image image) async {
   final bytes = (await image.toByteData())!;
   return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+}
+
+class _RecordingAudio implements RunAudio {
+  final transitions = <Object>[];
+  final sounds = <RunSound>[];
+
+  @override
+  void start({required bool musicEnabled, required bool soundEffectsEnabled}) {
+    transitions.add((musicEnabled, soundEffectsEnabled));
+  }
+
+  @override
+  void pause() => transitions.add('pause');
+
+  @override
+  void reset() => transitions.add('reset');
+
+  @override
+  void play(RunSound sound) => sounds.add(sound);
+
+  @override
+  void dispose() => transitions.add('dispose');
 }

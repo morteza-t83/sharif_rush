@@ -6,6 +6,8 @@ extension MissionCompletion on MissionProgress {
   bool get isComplete => progress >= mission.target;
 }
 
+enum RunSound { collection, damage, powerUp }
+
 enum PickupFeedback { shieldActivated, shieldConsumed, magnetActivated, coins }
 
 class RunState {

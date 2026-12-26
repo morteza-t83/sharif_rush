@@ -6,6 +6,7 @@ import '../features/menu/main_menu.dart';
 import '../features/shop/shop_screen.dart';
 import '../game/sharif_rush_game.dart';
 import '../models/game_configuration.dart';
+import '../services/run_audio.dart';
 import 'bootstrap.dart';
 import 'run_screen.dart';
 
@@ -14,12 +15,14 @@ class SharifRushApp extends StatelessWidget {
     super.key,
     this.data,
     this.createGame = SharifRushGame.new,
+    this.createAudio = FlameRunAudio.new,
   });
 
   static const _shopRoute = '/shop';
   static const _playRoute = '/play';
   static const _leaderboardRoute = '/leaderboard';
   final AppData? data;
+  final RunAudio Function() createAudio;
   final SharifRushGame Function(GameConfiguration) createGame;
 
   @override
@@ -57,6 +60,7 @@ class SharifRushApp extends StatelessWidget {
         if (appData != null)
           _playRoute: (context) => RunScreen(
             createGame: () => createGame(appData.configuration),
+            createAudio: createAudio,
             profile: appData.profile,
           ),
       },

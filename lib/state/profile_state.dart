@@ -76,7 +76,11 @@ class ProfileState extends ChangeNotifier {
         if (_profile.coinBalance < character.price) {
           return ShopResult.insufficientCoins;
         }
-        return _saveShopUpdate(_profile.withPurchasedCharacter(character));
+        return await _saveProfileUpdate(
+              _profile.withPurchasedCharacter(character),
+            )
+            ? ShopResult.success
+            : ShopResult.saveFailed;
       });
 
   Future<ShopResult> selectCharacter(CharacterRole role, String id) =>
@@ -87,8 +91,29 @@ class ProfileState extends ChangeNotifier {
         }
         if (!isUnlocked(character)) return ShopResult.locked;
         if (_profile.selectedCharacterId(role) == id) return ShopResult.success;
-        return _saveShopUpdate(_profile.withSelectedCharacter(character));
+        return await _saveProfileUpdate(
+              _profile.withSelectedCharacter(character),
+            )
+            ? ShopResult.success
+            : ShopResult.saveFailed;
       });
+
+  Future<bool> setAudioPreferences({
+    bool? musicEnabled,
+    bool? soundEffectsEnabled,
+  }) => _enqueueProfileUpdate(() {
+    if ((musicEnabled ?? _profile.musicEnabled) == _profile.musicEnabled &&
+        (soundEffectsEnabled ?? _profile.soundEffectsEnabled) ==
+            _profile.soundEffectsEnabled) {
+      return Future.value(true);
+    }
+    return _saveProfileUpdate(
+      _profile.withAudioPreferences(
+        musicEnabled: musicEnabled,
+        soundEffectsEnabled: soundEffectsEnabled,
+      ),
+    );
+  });
 
   Future<T> _enqueueProfileUpdate<T>(Future<T> Function() action) {
     final previous = _profileQueue ?? Future<void>.value();
@@ -100,15 +125,20 @@ class ProfileState extends ChangeNotifier {
     return update;
   }
 
-  Future<ShopResult> _saveShopUpdate(PlayerProfile updated) async {
+  Future<ShopResult> _saveShopUpdate(PlayerProfile updated) async =>
+      await _saveProfileUpdate(updated)
+      ? ShopResult.success
+      : ShopResult.saveFailed;
+
+  Future<bool> _saveProfileUpdate(PlayerProfile updated) async {
     try {
       await _store.save(updated);
     } catch (_) {
-      return ShopResult.saveFailed;
+      return false;
     }
     _profile = updated;
     notifyListeners();
-    return ShopResult.success;
+    return true;
   }
 
   Future<bool> _savePendingSettlements() async {

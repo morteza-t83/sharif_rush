@@ -40,8 +40,8 @@ class PlayerProfile {
     selectedRunnerId: json['selectedRunnerId'] as String,
     selectedChaserId: json['selectedChaserId'] as String,
     leaderboard: _readLeaderboard(json['leaderboard'] as List),
-    musicEnabled: json['musicEnabled'] as bool,
-    soundEffectsEnabled: json['soundEffectsEnabled'] as bool,
+    musicEnabled: json['musicEnabled'] as bool? ?? true,
+    soundEffectsEnabled: json['soundEffectsEnabled'] as bool? ?? true,
   );
 
   final int coinBalance;
@@ -94,7 +94,17 @@ class PlayerProfile {
             : null,
       );
 
+  PlayerProfile withAudioPreferences({
+    bool? musicEnabled,
+    bool? soundEffectsEnabled,
+  }) => _copyWith(
+    musicEnabled: musicEnabled,
+    soundEffectsEnabled: soundEffectsEnabled,
+  );
+
   PlayerProfile _copyWith({
+    bool? musicEnabled,
+    bool? soundEffectsEnabled,
     int? coinBalance,
     Iterable<String>? unlockedCharacterIds,
     String? selectedRunnerId,
@@ -106,8 +116,8 @@ class PlayerProfile {
     selectedRunnerId: selectedRunnerId ?? this.selectedRunnerId,
     selectedChaserId: selectedChaserId ?? this.selectedChaserId,
     leaderboard: leaderboard ?? this.leaderboard,
-    musicEnabled: musicEnabled,
-    soundEffectsEnabled: soundEffectsEnabled,
+    musicEnabled: musicEnabled ?? this.musicEnabled,
+    soundEffectsEnabled: soundEffectsEnabled ?? this.soundEffectsEnabled,
   );
 
   Map<String, Object> toJson() => {
