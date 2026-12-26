@@ -5,7 +5,6 @@ import '../../models/game_configuration.dart';
 
 enum CharacterView { rear, profile }
 
-/// Draws the same fictional character from the chase camera or in profile.
 void drawCharacter(
   Canvas canvas,
   CharacterDefinition character, {
@@ -19,7 +18,6 @@ void drawCharacter(
   const skin = Color(0xFFE7AE80);
   const gold = Color(0xFFFFCB73);
   final uniform = Color(character.shirtColor);
-  // The replacement outfits keep the original shop IDs for saved profiles.
   final graduate = character.id == 'runner-campus';
   final professor = character.id == 'chaser-campus';
   final robot = character.id == 'runner-robot';
@@ -52,8 +50,6 @@ void drawCharacter(
   final bob = math.sin(stride).abs() * .047 * effort;
   for (final side in [-1, 1]) {
     final phase = stride + (side == -1 ? math.pi : 0);
-    // The stance foot travels toward the camera. The other foot lifts and
-    // returns toward the horizon before the weight shifts again.
     final reach = math.cos(phase) * effort;
     final lift = math.max(0, math.sin(phase)) * effort;
     final hip = Offset(profile ? side * .058 : side * .123, -.45 - bob);
@@ -102,7 +98,6 @@ void drawCharacter(
     canvas.save();
     canvas.translate(wrist.dx, wrist.dy);
     canvas.rotate(angle);
-    // The cuff overlaps the hand's outline and keeps the silhouette connected.
     rounded(const Rect.fromLTRB(-.033, -.048, .088, .048), .034, ink);
     canvas.drawOval(
       const Rect.fromLTRB(.006, -.035, .077, .035),
@@ -161,7 +156,6 @@ void drawCharacter(
       limb(Offset(-.057, y), Offset(.058, y), .018, ink);
     }
   } else if (professor) {
-    // Tweed jacket, shoulder strap and leather book satchel.
     limb(
       Offset(-halfTorso + .05, -.74),
       Offset(halfTorso - .034, -.466),
@@ -266,7 +260,6 @@ void drawCharacter(
   }
   canvas.drawCircle(head, .195, paint..color = ink);
   if (guard && !profile) {
-    // At the rear only the ears and the nape show beneath the cap.
     for (final side in [-1, 1]) {
       rounded(
         Rect.fromCenter(

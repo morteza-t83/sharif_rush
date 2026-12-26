@@ -42,8 +42,6 @@ class CollisionSystem {
           ? start
           : _difficulty.timeAtDistance(near);
       var exit = endDistance <= far ? end : _difficulty.timeAtDistance(far);
-      // Lateral motion is linear until the target is reached. An endpoint
-      // inside the hitbox stays in contact even if the runner has stopped.
       if (runner.lane < left || runner.lane > right) {
         final edge = runner.lane < left ? left : right;
         enter = math.max(

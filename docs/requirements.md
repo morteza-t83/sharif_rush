@@ -29,7 +29,7 @@ The project will implement all mandatory requirements in the assignment. A selec
 - Provide independent on/off controls for background music and sound effects.
 - Persist both preferences in the local player profile.
 - Play one continuous background music loop across app screens while the app is in the foreground and music is enabled. Suspend it when the app is inactive or backgrounded and resume from the same position when allowed.
-- Pause gameplay sound effects with the run. Resume them only on manual gameplay resume, and stop them when the run ends.
+- Pause gameplay sound effects with the run. Resume them only on manual gameplay resume, and stop earlier effects when the run ends. Play cues for contacts credited in the terminal frame as game-over feedback.
 - Provide immediate pickup feedback with overlapping effects within a bounded number of playback voices.
 - Separate volume sliders are outside the initial scope.
 
@@ -192,7 +192,7 @@ Restart creates a fresh run, and the pause or game-over UI offers return to the 
 
 ### Power-up spawning
 
-- Each collectible group is an opportunity to spawn a power-up with an initial probability of 10%.
+- Each collectible group is an opportunity to spawn a power-up with an initial probability of 10%. A power-up occupies one of the group's 1–4 pickup slots.
 - Choose shield or magnet with equal probability when spawning a power-up.
 - Enforce an initial minimum of ten active gameplay seconds between power-up spawns.
 - Spawn probability and minimum interval may be tuned after gameplay testing.

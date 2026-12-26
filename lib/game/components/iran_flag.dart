@@ -1,8 +1,6 @@
 import 'dart:ui';
 
-// Symmetric vector construction from the ISIRI-based Flag of Iran on Commons.
 final _emblemHalf = Path()
-  // Outer crescent.
   ..moveTo(1.01568, -.01556)
   ..arcToPoint(
     const Offset(.60199, .67052),
@@ -19,7 +17,6 @@ final _emblemHalf = Path()
     radius: const Radius.circular(.77576),
   )
   ..close()
-  // Inner crescent.
   ..moveTo(.65590, -.04684)
   ..arcToPoint(
     const Offset(-.55711, .83422),
@@ -36,7 +33,6 @@ final _emblemHalf = Path()
     radius: const Radius.circular(.92423),
   )
   ..close()
-  // Upper diacritic.
   ..moveTo(.26154, -.94393)
   ..arcToPoint(const Offset(0, -.86888), radius: const Radius.circular(.14154))
   ..lineTo(-.01707, -.88603)
@@ -51,7 +47,6 @@ final _emblemHalf = Path()
     radius: const Radius.circular(.14022),
   )
   ..close()
-  // Central blade, joined to its reflected half at the axis.
   ..moveTo(.11993, -.71445)
   ..arcToPoint(const Offset(0, -.81025), radius: const Radius.circular(.31475))
   ..lineTo(-.05069, -.01643)
@@ -61,8 +56,6 @@ final _emblemHalf = Path()
   ..close();
 
 void drawIranFlag(Canvas canvas, Offset origin, double width, double wave) {
-  // 7:4 overall with three equal bands. The cloth center follows the same
-  // cubic as the stripes, and the emblem spans one quarter of the flag height.
   final height = width * 4 / 7;
   final stripe = height / 3;
   const green = Color(0xFF239F40);

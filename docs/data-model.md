@@ -4,6 +4,8 @@
 
 The single local player profile is stored as one JSON document using `shared_preferences`.
 
+When the active profile cannot be decoded, startup offers a retry. Confirming recovery archives the unreadable value on the device before writing a fresh active profile. Archived values are retained for recovery and are never loaded as active profiles. A failed archive write leaves the active value in place.
+
 ### Confirmed fields
 
 | Field | Meaning |
@@ -46,7 +48,7 @@ Load the documents at app startup, validate values, unique identifiers, and asse
 
 `obstacleMinExtraGapSeconds` and `obstacleMaxExtraGapSeconds` bound the randomized time added after obstacle clearance, the reaction allowance, and the required lane travel. The initial bounds are 0.15 and 0.75 active seconds.
 
-`collectibleLeadSeconds` sets how far ahead the first item in a group is placed, measured in active gameplay seconds. `collectibleMinSpacing` and `collectibleMaxSpacing` bound the preferred randomized gaps between items in a group in logical meters. A slot may be moved forward beyond this range to leave time for a feasible lane transition. Their initial values are 2 seconds and 0.8–2.2 meters.
+`collectibleLeadSeconds` sets the preferred lead before the first item in a group, measured in active gameplay seconds. The first pickup remains ahead of the runner’s hitbox at group activation even with a very short lead. `collectibleMinSpacing` and `collectibleMaxSpacing` bound the preferred randomized gaps between items in a group in logical meters. A slot may be moved forward beyond this range to leave time for a feasible lane transition. Their initial values are 2 seconds and 0.8–2.2 meters.
 
 ## Temporary run state
 

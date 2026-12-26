@@ -1,6 +1,5 @@
 import 'dart:ui';
 
-/// Solid U-shaped magnet shared by the pickup and the active effect.
 void drawMagnet(Canvas canvas) {
   final path = Path()
     ..moveTo(-.125, -.145)

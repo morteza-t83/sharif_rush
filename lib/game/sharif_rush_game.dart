@@ -67,7 +67,7 @@ class SharifRushGame extends FlameGame {
     _extendTrack(0);
   }
 
-  ValueChanged<RunSound>? onSound;
+  void Function(List<RunSound> sounds, {required bool endsRun})? onFrameSounds;
 
   static const _collectionFlashSeconds = .3;
   final RunState _run;
@@ -177,8 +177,6 @@ class SharifRushGame extends FlameGame {
 
   @override
   void lifecycleStateChange(AppLifecycleState state) {
-    // Pause before Flame handles the lifecycle event so it does not mark the
-    // pause for automatic resume when the app returns to the foreground.
     if (state != AppLifecycleState.resumed) pauseRun();
     super.lifecycleStateChange(state);
   }
@@ -222,14 +220,14 @@ class SharifRushGame extends FlameGame {
     if (paused || isGameOver) return;
     final frameStart = _run.elapsedTime;
     final frameEnd = frameStart + dt;
+    final sounds = <RunSound>[];
     while (_run.elapsedTime < frameEnd && !isGameOver) {
       final start = _run.elapsedTime;
-      // Bound the lookahead even if a single frame spans much of the run.
       final pickupTime =
           _plannedPickupGroups.firstOrNull?.activationTime ??
           _spawn.nextCollectibleTime;
       final end = min(min(frameEnd, start + 1), pickupTime);
-      _run.elapsedTime = _resolveContacts(start, end);
+      _run.elapsedTime = _resolveContacts(start, end, sounds);
       _health.advanceTo(_run.elapsedTime);
       _powerUps.advanceTo(_run.elapsedTime);
       if (isGameOver) _powerUps.clear();
@@ -279,10 +277,11 @@ class SharifRushGame extends FlameGame {
     super.update(_run.elapsedTime - frameStart);
     if (isGameOver) pauseEngine();
     _display.value = _runDisplay;
+    if (sounds.isNotEmpty) onFrameSounds?.call(sounds, endsRun: isGameOver);
     if (isGameOver) _phase.value = RunPhase.gameOver;
   }
 
-  double _resolveContacts(double start, double end) {
+  double _resolveContacts(double start, double end, List<RunSound> sounds) {
     final obstacles = _collision.sweep(
       runner: _runner,
       objects: _obstacles,
@@ -311,7 +310,7 @@ class SharifRushGame extends FlameGame {
           cursor,
           time,
         );
-        if (arrival != null) _collect(item, arrival, attracted: true);
+        if (arrival != null) _collect(item, arrival, sounds, attracted: true);
       }
       cursor = time;
     }
@@ -320,7 +319,7 @@ class SharifRushGame extends FlameGame {
       while (nextPickup < pickups.length && pickups[nextPickup].enter <= time) {
         final pickup = pickups[nextPickup++];
         attractThrough(pickup.enter);
-        _collect(pickup.object, pickup.enter);
+        _collect(pickup.object, pickup.enter, sounds);
       }
       attractThrough(time);
     }
@@ -328,16 +327,14 @@ class SharifRushGame extends FlameGame {
     for (final obstacle in obstacles) {
       final damageTime = _health.damageTime(obstacle);
       if (damageTime == null) continue;
-      // An overlap can become damaging when invulnerability expires.
-      // Merge pickups against the actual damage time and include exact ties.
       collectThrough(damageTime);
       final shielded = _powerUps.consumeShield();
       _health.applyImpact(obstacle.object, damageTime, shielded: shielded);
       if (shielded) {
         _showFeedback(PickupFeedback.shieldConsumed, damageTime);
-        onSound?.call(RunSound.powerUp);
+        sounds.add(RunSound.powerUp);
       } else {
-        onSound?.call(RunSound.damage);
+        sounds.add(RunSound.damage);
       }
       if (isGameOver) return damageTime;
     }
@@ -345,7 +342,12 @@ class SharifRushGame extends FlameGame {
     return end;
   }
 
-  void _collect(Collectible item, double time, {bool attracted = false}) {
+  void _collect(
+    Collectible item,
+    double time,
+    List<RunSound> sounds, {
+    bool attracted = false,
+  }) {
     if (!_collectibles.remove(item)) return;
     if (attracted) {
       _attracted[item] = time;
@@ -356,7 +358,7 @@ class SharifRushGame extends FlameGame {
     final kind = item.placement.powerUp;
     if (kind == null) {
       _run.collectedCoins += item.coinValue;
-      onSound?.call(RunSound.collection);
+      sounds.add(RunSound.collection);
       if (item.placement.definition?.id == 'book') _run.collectedBooks++;
       _collectionFlashUntil = max(
         _collectionFlashUntil,
@@ -366,7 +368,7 @@ class SharifRushGame extends FlameGame {
       return;
     }
     _powerUps.activate(kind, time);
-    onSound?.call(RunSound.powerUp);
+    sounds.add(RunSound.powerUp);
     _run.powerUpActivations++;
     _showFeedback(switch (kind) {
       PowerUpKind.shield => PickupFeedback.shieldActivated,
@@ -388,7 +390,6 @@ class SharifRushGame extends FlameGame {
   }
 
   void _preparePickupView() {
-    // Allow time for Flame to mount children before they reach the fade.
     final horizon =
         _difficulty.distanceAt(_run.elapsedTime + 1) + TrackProjection.farDepth;
     while (_difficulty.distanceAt(
@@ -407,7 +408,6 @@ class SharifRushGame extends FlameGame {
     final placements = _spawn.nextCollectibleGroup((horizon) {
       obstacleHorizon = max(obstacleHorizon, horizon);
       _extendObstacleView(horizon);
-      // Match the sections that will still exist on the gameplay clock.
       return _visibleSections().where(
         (section) => section.end >= passedAtActivation,
       );
@@ -449,7 +449,6 @@ class SharifRushGame extends FlameGame {
     return _sections;
   }
 
-  // Preplanned rows draw early, but only promoted rows participate in collisions.
   void _extendObstacleView(double horizon) {
     while ((_scenerySections.lastOrNull?.$1.end ?? _sections.last.end) <
         horizon) {

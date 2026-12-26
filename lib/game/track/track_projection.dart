@@ -15,7 +15,6 @@ class TrackProjection {
   Offset get vanishingPoint =>
       Offset(viewport.width / 2, viewport.height * .40);
 
-  /// Draws track art in lane/depth coordinates with a shared horizon fade.
   void renderObject(
     Canvas canvas, {
     required double lane,
@@ -42,7 +41,6 @@ class TrackProjection {
   }
 
   TrackPoint project(double lane, double depth) {
-    // Depth is measured in logical meters ahead of the runner.
     final perspective = 20 / (20 + math.max(nearDepth, depth));
     final width = math.min(viewport.width, viewport.height * .68);
     return (

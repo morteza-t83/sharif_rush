@@ -20,7 +20,6 @@ class DifficultySystem {
     final acceleration = tuning.speedIncreasePerSecond;
     if (acceleration == 0) return tuning.initialSpeed * elapsedTime;
 
-    // Integrate the speed curve across the ramp and the constant-speed portion.
     final capTime = _capTime;
     final rampTime = math.min(elapsedTime, capTime);
     final rampDistance =

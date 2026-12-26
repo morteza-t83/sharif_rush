@@ -50,7 +50,6 @@ class PowerUpSystem {
     var low = start;
     var high = min(end, _magnetUntil);
     if (depth > reachAt(high)) return null;
-    // The forward edge grows monotonically, including across the speed cap.
     for (var i = 0; i < 40; i++) {
       final mid = (low + high) / 2;
       if (reachAt(mid) < depth) {

@@ -39,7 +39,6 @@ typedef RunDisplay = ({
   int missionRewardCoins,
 });
 
-/// One immutable snapshot per run. Retries reuse the same result instance.
 final class RunResult {
   RunResult({
     required this.score,

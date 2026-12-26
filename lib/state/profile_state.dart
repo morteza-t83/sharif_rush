@@ -22,10 +22,10 @@ class ProfileState extends ChangeNotifier {
   final GameConfiguration _configuration;
   final DateTime Function() _now;
   final _pending = <RunResult, DateTime>{};
-  // Keep the settlement marker only as long as the result is still reachable.
   final _settled = Expando<bool>();
   Future<void>? _profileQueue;
   bool _settlementSaveFailed = false;
+  bool _disposed = false;
 
   List<CharacterDefinition> get characters => _configuration.characters;
 
@@ -129,21 +129,20 @@ class ProfileState extends ChangeNotifier {
       return false;
     }
     _profile = updated;
-    notifyListeners();
+    _publishProfileChange();
     return true;
   }
 
   Future<bool> _savePendingSettlements() async {
     if (_pending.isEmpty) return true;
     while (_pending.isNotEmpty) {
-      // Keep later results behind a failed save to preserve recording order.
       final result = _pending.keys.first;
       final updated = _profile.withSettledRun(result, _pending[result]!);
       try {
         await _store.save(updated);
       } catch (_) {
         _settlementSaveFailed = true;
-        notifyListeners();
+        _publishProfileChange();
         return false;
       }
       _profile = updated;
@@ -151,7 +150,17 @@ class ProfileState extends ChangeNotifier {
       _pending.remove(result);
     }
     _settlementSaveFailed = false;
-    notifyListeners();
+    _publishProfileChange();
     return true;
+  }
+
+  void _publishProfileChange() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

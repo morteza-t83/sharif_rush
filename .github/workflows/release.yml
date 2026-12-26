@@ -35,7 +35,7 @@ jobs:
         with:
           node-version: '24'
 
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
 
       - run: flutter analyze
 

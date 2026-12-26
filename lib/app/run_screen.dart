@@ -10,6 +10,7 @@ import '../game/overlays/pause_overlay.dart';
 import '../game/overlays/run_hud.dart';
 import '../game/sharif_rush_game.dart';
 import '../models/game_configuration.dart';
+import '../models/run_state.dart';
 import '../services/run_audio.dart';
 import '../state/profile_state.dart';
 import 'settlement_save_notice.dart';
@@ -51,8 +52,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // The route receives interruptions during loading, before Flame attaches.
     _game.lifecycleStateChange(state);
+    if (state != AppLifecycleState.resumed &&
+        _game.phase.value == RunPhase.gameOver) {
+      _audio.reset();
+    }
   }
 
   SharifRushGame _newGame() => widget.createGame()
@@ -60,12 +64,20 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       widget.profile.selectedCharacter(CharacterRole.runner),
       widget.profile.selectedCharacter(CharacterRole.chaser),
     )
-    ..onSound = _audio.play
+    ..onFrameSounds = _playFrameSounds
     ..phase.addListener(_handlePhaseChange);
 
   void _startAudio() {
     final profile = widget.profile.profile;
     _audio.start(soundEffectsEnabled: profile.soundEffectsEnabled);
+  }
+
+  void _playFrameSounds(List<RunSound> sounds, {required bool endsRun}) {
+    if (endsRun) {
+      _audio.finishRun(sounds);
+      return;
+    }
+    sounds.forEach(_audio.play);
   }
 
   void _handlePhaseChange() {
@@ -76,7 +88,6 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       case RunPhase.paused:
         _audio.pause();
       case RunPhase.gameOver:
-        _audio.reset();
         _settleRun();
     }
   }
@@ -91,7 +102,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (_game.phase.value == RunPhase.playing) return;
     _settleRun();
     _game.phase.removeListener(_handlePhaseChange);
-    _game.onSound = null;
+    _game.onFrameSounds = null;
     _audio.reset();
     setState(() {
       _swipeStartX = null;
@@ -141,7 +152,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _game.phase.removeListener(_handlePhaseChange);
-    _game.onSound = null;
+    _game.onFrameSounds = null;
     _audio.reset();
     super.dispose();
   }
