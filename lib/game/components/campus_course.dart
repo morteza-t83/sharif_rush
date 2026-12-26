@@ -163,14 +163,16 @@ class CampusCourse extends Component {
       final anchor = item.trailFrom;
       if (anchor == null) continue;
       final center = item.hitbox.center;
-      if (center.dy - distance < TrackProjection.nearDepth) continue;
+      final depth = center.dy - distance;
+      final opacity = projection.distantOpacity(depth);
+      if (depth < TrackProjection.nearDepth || opacity <= 0) continue;
       final start = projection.project(center.dx, anchor - distance);
-      final end = projection.project(center.dx, center.dy - distance);
+      final end = projection.project(center.dx, depth);
       canvas.drawLine(
         start.position,
         end.position,
         _paint
-          ..color = const Color(0xFFEAC393)
+          ..color = const Color(0xFFEAC393).withValues(alpha: opacity)
           ..strokeWidth = end.scale * .073,
       );
       canvas.drawOval(

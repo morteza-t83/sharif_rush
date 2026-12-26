@@ -21,20 +21,17 @@ class Obstacle extends Component {
   @override
   void render(Canvas canvas) {
     final center = placement.hitbox.center;
-    final depth = center.dy - _runnerDistance();
-    final opacity = _projection.distantOpacity(depth);
-    if (opacity <= 0) return;
-    final point = _projection.project(center.dx, depth);
+    _projection.renderObject(
+      canvas,
+      lane: center.dx,
+      depth: center.dy - _runnerDistance(),
+      bounds: const Rect.fromLTRB(-.5, -.8, .5, .15),
+      draw: _drawObstacle,
+    );
+  }
+
+  void _drawObstacle(Canvas canvas) {
     final paint = Paint();
-    canvas.save();
-    canvas.translate(point.position.dx, point.position.dy);
-    canvas.scale(point.scale);
-    if (opacity < 1) {
-      canvas.saveLayer(
-        const Rect.fromLTRB(-.5, -.8, .5, .15),
-        Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: opacity),
-      );
-    }
     canvas.drawOval(
       const Rect.fromLTRB(-.42, -.1, .42, .1),
       paint..color = const Color(0x550D2130),
@@ -113,7 +110,5 @@ class Obstacle extends Component {
           paint..color = const Color(0xFFE0B787),
         );
     }
-    if (opacity < 1) canvas.restore();
-    canvas.restore();
   }
 }

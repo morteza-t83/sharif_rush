@@ -40,7 +40,7 @@ The run screen requests settlement once per run at GameOver, before starting a r
 
 ## Track projection
 
-`TrackProjection`, located in `lib/game/track/`, maps logical lateral and longitudinal coordinates to screen position and visual scale. All track components share this projection for consistent lane geometry and perspective. The projection adapts to viewport size; gameplay movement, collision detection, and spawning remain independent of it. The coordinator queues distant obstacle sections for rendering and promotes them at the original gameplay horizon. The preview uses the same placements in their original order. Collision and pickup placement use the promoted sections.
+`TrackProjection`, located in `lib/game/track/`, maps logical lateral and longitudinal coordinates to screen position and visual scale. All track components share this projection for consistent lane geometry and perspective. The projection adapts to viewport size; gameplay movement, collision detection, and spawning remain independent of it. The coordinator plans obstacle sections and pickup groups ahead of the visible horizon. Obstacles, collectibles, and power-ups use the same distance fade. Gameplay promotes those same placements at the original obstacle horizon or pickup activation time. Collision detection and magnet attraction only consider promoted objects. Pickup art is decoded during offline configuration loading so a sprite is ready before the fade begins.
 
 ## Frame update order
 

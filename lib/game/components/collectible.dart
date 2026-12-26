@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -9,11 +10,21 @@ import '../track/track_section.dart';
 import 'magnet_art.dart';
 
 class Collectible extends Component with HasGameReference<FlameGame> {
-  Collectible(this.placement, this._projection, {required super.priority});
+  Collectible(
+    this.placement,
+    this._projection,
+    this._runnerDistance, {
+    Image? image,
+    required super.priority,
+  }) : _sprite = image == null ? null : Sprite(image);
 
   final CollectiblePlacement placement;
   final TrackProjection _projection;
-  double runnerDistance = 0;
+  final double Function() _runnerDistance;
+  double? attractionOrigin;
+  double get depth =>
+      (placement.hitbox.center.dy - (attractionOrigin ?? _runnerDistance())) *
+      (1 - attractionProgress);
   double attractionProgress = 0;
   double targetLane = 0;
   double _hoverPhase = 0;
@@ -22,11 +33,14 @@ class Collectible extends Component with HasGameReference<FlameGame> {
   int get coinValue => placement.definition?.coinValue ?? 0;
 
   @override
-  Future<void> onLoad() async {
+  FutureOr<void> onLoad() {
     final asset = placement.definition?.sprite;
-    if (asset != null) {
-      _sprite = await game.loadSprite(asset.substring('assets/images/'.length));
-    }
+    if (asset == null || _sprite != null) return null;
+    return _loadSprite(asset);
+  }
+
+  Future<void> _loadSprite(String asset) async {
+    _sprite = await game.loadSprite(asset.substring('assets/images/'.length));
   }
 
   @override
@@ -37,14 +51,20 @@ class Collectible extends Component with HasGameReference<FlameGame> {
   @override
   void render(Canvas canvas) {
     final center = placement.hitbox.center;
-    final point = _projection.project(
-      lerpDouble(center.dx, targetLane, attractionProgress)!,
-      (center.dy - runnerDistance) * (1 - attractionProgress),
+    _projection.renderObject(
+      canvas,
+      lane: lerpDouble(center.dx, targetLane, attractionProgress)!,
+      depth: depth,
+      bounds: const Rect.fromLTRB(-.36, -.74, .36, .12),
+      scale: 1 - .24 * attractionProgress,
+      draw: _drawCollectible,
     );
+  }
+
+  void _drawCollectible(Canvas canvas) {
+    final center = placement.hitbox.center;
     final paint = Paint()..color = const Color(0x550D2130);
     canvas.save();
-    canvas.translate(point.position.dx, point.position.dy);
-    canvas.scale(point.scale * (1 - .24 * attractionProgress));
     canvas.drawOval(const Rect.fromLTRB(-.24, -.06, .24, .06), paint);
     canvas.translate(0, -.34 + math.sin(_hoverPhase + center.dy) * .046);
     if (placement.powerUp case final kind?) {

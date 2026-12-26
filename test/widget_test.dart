@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -20,6 +21,7 @@ import 'package:sharif_rush/models/run_state.dart';
 import 'package:sharif_rush/services/configuration_loader.dart';
 import 'package:sharif_rush/state/profile_state.dart';
 
+import 'support/changed_bundle.dart';
 import 'support/test_profile_store.dart';
 
 void main() {
@@ -149,6 +151,116 @@ void main() {
       expect(rendered.elapsedTime, closeTo(headless.elapsedTime, 1e-8));
     }
   });
+
+  for (final speed in [8, 20]) {
+    testWidgets(
+      'pickups render in the distant fade at $speed m/s before activation',
+      (tester) async {
+        tester.view.physicalSize = const Size(430, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        const path = 'assets/config/gameplay.json';
+        final (config, emptyView) = (await tester.runAsync(() async {
+          final source = jsonDecode(
+            await rootBundle.loadString(path),
+          ) as Map<String, dynamic>;
+          Future<GameConfiguration> load(double lead) => loadConfiguration(
+            ChangedBundle(
+              path,
+              jsonEncode({
+                ...source,
+                'initialSpeed': speed,
+                'maximumSpeed': speed,
+                'collectibleMinInterval': 1.5,
+                'collectibleMaxInterval': 1.5,
+                'collectibleMinCount': 2,
+                'collectibleMaxCount': 2,
+                'collectibleLeadSeconds': lead,
+                'obstacleMinExtraGapSeconds': 30,
+                'obstacleMaxExtraGapSeconds': 30,
+                'powerUpChance': 1,
+                'powerUpCooldownSeconds': 1,
+              }),
+            ),
+          );
+          return (await load(2), await load(100));
+        }))!;
+        final visible = _seededGame(config);
+        final baseline = _seededGame(emptyView);
+        final headless = _seededGame(config);
+        addTearDown(headless.onDispose);
+
+        await tester.pumpWidget(
+          GameWidget(key: ObjectKey(visible), game: visible),
+        );
+        await tester.pump();
+        expect(visible.collectibles, isEmpty);
+        final distant = visible.previewCollectibles.where(
+          (item) =>
+              item.hitbox.center.dy - visible.distance > 110 &&
+              item.hitbox.center.dy - visible.distance < 145,
+        );
+        final regions = <Rect>[];
+        for (final powerUp in [false, true]) {
+          final placement = distant.firstWhere(
+            (item) => (item.powerUp != null) == powerUp,
+          );
+          final center = placement.hitbox.center;
+          final point = visible.projectTrackPoint(
+            center.dx,
+            center.dy - visible.distance,
+          );
+          // Inspect the sprite above its ground markings and shadow.
+          regions.add(
+            Rect.fromLTRB(
+              point.position.dx - point.scale * .34,
+              point.position.dy - point.scale * .65,
+              point.position.dx + point.scale * .34,
+              point.position.dy - point.scale * .12,
+            ),
+          );
+        }
+        final previews = [
+          for (final bounds in regions)
+            await _renderGamePixels(tester, visible, bounds: bounds),
+        ];
+
+        for (final elapsed in [1.49, 1.5, 3.0, 7.0]) {
+          visible.update(elapsed - visible.elapsedTime);
+          headless.update(elapsed - headless.elapsedTime);
+          expect(visible.collectibles, equals(headless.collectibles));
+          expect(
+            visible.display.value.remainingLives,
+            headless.display.value.remainingLives,
+          );
+          expect(
+            visible.display.value.collectedCoins,
+            headless.display.value.collectedCoins,
+          );
+        }
+
+        await tester.pumpWidget(
+          GameWidget(key: ObjectKey(baseline), game: baseline),
+        );
+        await tester.pump();
+        expect(baseline.previewCollectibles, isEmpty);
+        for (final (index, bounds) in regions.indexed) {
+          expect(
+            previews[index],
+            isNot(
+              orderedEquals(
+                await _renderGamePixels(tester, baseline, bounds: bounds),
+              ),
+            ),
+            reason: index == 0
+                ? 'Distant collectible art'
+                : 'Distant power-up art',
+          );
+        }
+      },
+    );
+  }
 
   testWidgets('capture depicts every selectable runner and chaser pairing', (
     tester,
@@ -696,14 +808,20 @@ Future<Uint8List> _renderPixels(WidgetTester tester, Rect bounds) async {
 
 Future<Uint8List> _renderGamePixels(
   WidgetTester tester,
-  SharifRushGame game,
-) async {
+  SharifRushGame game, {
+  Rect? bounds,
+}) async {
   final recorder = ui.PictureRecorder();
-  game.render(Canvas(recorder));
+  final canvas = Canvas(recorder);
+  if (bounds != null) canvas.translate(-bounds.left, -bounds.top);
+  game.render(canvas);
   final picture = recorder.endRecording();
   try {
     return (await tester.runAsync(() async {
-      final image = await picture.toImage(430, 900);
+      final image = await picture.toImage(
+        bounds?.width.ceil() ?? 430,
+        bounds?.height.ceil() ?? 900,
+      );
       try {
         return await _imagePixels(image);
       } finally {
