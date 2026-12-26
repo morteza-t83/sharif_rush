@@ -11,7 +11,7 @@ class CampusCourse extends Component {
 
   static const _stripeSpacing = 4.0;
   static const _treeSpacing = 18.0;
-  static const _landmarkSpacing = 24.0;
+  static const _landmarkSpacing = 19.0;
 
   final TrackProjection projection;
   final Iterable<TrackSection> sections;
@@ -19,6 +19,7 @@ class CampusCourse extends Component {
   final Paint _paint = Paint();
   final _architecture = CampusArchitecture();
   double distance = 0;
+  double time = 0;
 
   @override
   void render(Canvas canvas) {
@@ -54,7 +55,7 @@ class CampusCourse extends Component {
     canvas.save();
     canvas.translate(horizon.dx, horizon.dy);
     canvas.scale(unit * .66);
-    _architecture.drawGate(canvas);
+    _architecture.drawGate(canvas, time);
     canvas.restore();
     _surface(canvas, -1.78, 1.78, const Color(0xFFDEAD83));
     _surface(canvas, -1.56, 1.56, const Color(0xFFFFDFB1));
@@ -62,7 +63,7 @@ class CampusCourse extends Component {
 
     // The dash widths, curbs and tree roots share the object's projection.
     for (
-      var depth = 88 - distance % _stripeSpacing;
+      var depth = TrackProjection.farDepth - distance % _stripeSpacing;
       depth >= TrackProjection.nearDepth;
       depth -= _stripeSpacing
     ) {
@@ -74,7 +75,8 @@ class CampusCourse extends Component {
           far.position,
           _paint
             ..strokeWidth = near.scale * .038
-            ..color = const Color(0xC8FFF1D1),
+            ..color = const Color(0xFFFFF1D1)
+                .withValues(alpha: .78 * projection.distantOpacity(depth)),
         );
       }
     }
@@ -141,6 +143,7 @@ class CampusCourse extends Component {
         projection.project(1.44, front).position,
         _paint
           ..color = const Color(0xFF687777)
+              .withValues(alpha: projection.distantOpacity(front))
           ..strokeWidth = width * .074,
       );
       for (final obstacle in section.obstacles) {
@@ -150,6 +153,7 @@ class CampusCourse extends Component {
           projection.project(lane + .42, front).position,
           _paint
             ..color = const Color(0xFFC9925C)
+                .withValues(alpha: projection.distantOpacity(front))
             ..strokeWidth = width * .052,
         );
       }
@@ -181,13 +185,21 @@ class CampusCourse extends Component {
 
   void _drawRoadside(Canvas canvas) {
     final props =
-        <({double depth, double lane, CampusLandmark? building, bool lamp})>[];
+        <
+          ({
+            double depth,
+            double lane,
+            CampusLandmark? building,
+            bool lamp,
+            String? sign,
+          })
+        >[];
     final landmarks = CampusLandmark.values;
     final cycleLength = landmarks.length * _landmarkSpacing;
     for (var index = 0; index < landmarks.length; index++) {
       final building = landmarks[index];
       final depth =
-          (20 +
+          (16 +
                   index * _landmarkSpacing -
                   distance -
                   TrackProjection.nearDepth) %
@@ -198,6 +210,7 @@ class CampusCourse extends Component {
         lane: building.side * 3.55,
         building: building,
         lamp: false,
+        sign: null,
       ));
     }
     for (final (lane, offset, lamp) in [
@@ -210,8 +223,35 @@ class CampusCourse extends Component {
         depth >= TrackProjection.nearDepth;
         depth -= _treeSpacing
       ) {
-        props.add((depth: depth, lane: lane, building: null, lamp: lamp));
+        props.add((
+          depth: depth,
+          lane: lane,
+          building: null,
+          lamp: lamp,
+          sign: null,
+        ));
       }
+    }
+    const directions = [
+      ('کتابخانهٔ مرکزی', -1),
+      ('دانشکدهٔ فیزیک', -1),
+      ('شریف‌پلاس', 1),
+      ('مسجد دانشگاه', -1),
+      ('تالارهای درس', 1),
+      ('سالن ورزش', 1),
+    ];
+    for (final (index, (label, side)) in directions.indexed) {
+      final depth =
+          (13 + index * 19 - distance - TrackProjection.nearDepth) %
+              cycleLength +
+          TrackProjection.nearDepth;
+      props.add((
+        depth: depth,
+        lane: side * 2.23,
+        building: null,
+        lamp: false,
+        sign: label,
+      ));
     }
     // Draw by ground contact, so nearby props cover distant facades and vice versa.
     props.sort((a, b) => b.depth.compareTo(a.depth));
@@ -222,6 +262,12 @@ class CampusCourse extends Component {
         canvas.translate(point.position.dx, point.position.dy);
         canvas.scale(point.scale * 1.16);
         _architecture.drawBuilding(canvas, building);
+        canvas.restore();
+      } else if (prop.sign case final label?) {
+        canvas.save();
+        canvas.translate(point.position.dx, point.position.dy);
+        canvas.scale(point.scale * 1.05);
+        _architecture.drawDirection(canvas, label, prop.lane.sign.toInt());
         canvas.restore();
       } else if (prop.lamp) {
         _drawLamp(canvas, point);

@@ -6,6 +6,7 @@ import 'package:flame/game.dart';
 
 import '../track/track_projection.dart';
 import '../track/track_section.dart';
+import 'magnet_art.dart';
 
 class Collectible extends Component with HasGameReference<FlameGame> {
   Collectible(this.placement, this._projection, {required super.priority});
@@ -84,28 +85,7 @@ class Collectible extends Component with HasGameReference<FlameGame> {
           paint..color = const Color(0xFFF0FDFF),
         );
       case PowerUpKind.magnet:
-        canvas.drawPath(
-          Path()
-            ..moveTo(-.116, -.135)
-            ..lineTo(-.116, .029)
-            ..cubicTo(-.116, .174, .116, .174, .116, .029)
-            ..lineTo(.116, -.135),
-          paint
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = .060
-            ..color = ink,
-        );
-        paint.style = PaintingStyle.fill;
-        for (final x in [-.116, .116]) {
-          canvas.drawRect(
-            Rect.fromCenter(
-              center: Offset(x, -.115),
-              width: .061,
-              height: .046,
-            ),
-            paint..color = const Color(0xFFFFF1D2),
-          );
-        }
+        drawMagnet(canvas);
     }
   }
 }

@@ -36,7 +36,7 @@ The project will implement all mandatory requirements in the assignment. A selec
 | Screen or overlay | Content |
 | --- | --- |
 | Main menu | Start, best score, permanent balance, shop, leaderboard, and audio settings access. |
-| Gameplay HUD | Current score, remaining lives, run item coins, mission progress, active power-ups, and pause control. |
+| Gameplay HUD | Current score, heart icons for remaining lives, run item coins, mission progress, and pause control. Active power-ups appear on the runner. |
 | Pause | Resume, restart, and return to main menu. |
 | Game over | Final score, best score, collected coins, mission rewards, restart, and return to main menu. |
 | Shop | Purchase and selection controls for runners and chasers. |
@@ -221,7 +221,7 @@ Mission rewards may be tuned after gameplay testing.
 - Character choices affect appearance and animation only; gameplay mechanics remain identical.
 - Require sufficient permanent coin balance for a purchase, deduct the price once, and prevent repeat purchases of permanently unlocked characters.
 - Persist unlocked characters and selected runner and chaser across app launches.
-- The initial catalog contains four characters in total: one free runner, one purchasable runner, one free chaser, and one purchasable chaser.
+- The catalog has three runners (regular student, graduating student, and robotic student) and two chasers (security guard and professor). The regular student and security guard are free.
 - Each purchasable character initially costs 500 coins. Prices are configured in `characters.json` and may be tuned after gameplay testing.
 
 ## Approved persistence scope

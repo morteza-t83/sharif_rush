@@ -93,38 +93,25 @@ class RunHud extends StatelessWidget {
                           numberSize: 18,
                           icon: Icons.monetization_on_outlined,
                         ),
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _Metric(
-                              label: 'جان',
-                              value: run.remainingLives,
-                              color: run.remainingLives == 1 ? _pink : _cream,
-                              numberSize: 16,
-                            ),
-                            ExcludeSemantics(
-                              child: Wrap(
-                                spacing: 2,
-                                children: [
-                                  for (
-                                    var index = 0;
-                                    index < initialLives;
-                                    index++
-                                  )
-                                    Icon(
-                                      index < run.remainingLives
-                                          ? Icons.favorite
-                                          : Icons.favorite_border,
-                                      color: index < run.remainingLives
-                                          ? _pink
-                                          : _muted,
-                                      size: 12,
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
+                        Semantics(
+                          label:
+                              'جان باقی‌مانده: ${persianDigits(run.remainingLives)}',
+                          excludeSemantics: true,
+                          child: Wrap(
+                            spacing: 3,
+                            children: [
+                              for (var index = 0; index < initialLives; index++)
+                                Icon(
+                                  index < run.remainingLives
+                                      ? Icons.favorite
+                                      : Icons.favorite_border,
+                                  color: index < run.remainingLives
+                                      ? _pink
+                                      : _muted,
+                                  size: 15,
+                                ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -144,8 +131,6 @@ class RunHud extends StatelessWidget {
                   ],
                 ),
               ],
-              const SizedBox(height: 4),
-              _PowerReadout(run: run),
             ],
           ),
         ),
@@ -237,41 +222,4 @@ class _MissionReadout extends StatelessWidget {
       ],
     );
   }
-}
-
-class _PowerReadout extends StatelessWidget {
-  const _PowerReadout({required this.run});
-
-  final RunDisplay run;
-
-  @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: const Duration(milliseconds: 150),
-    child: Wrap(
-      key: ValueKey((
-        run.shieldActive,
-        run.magnetRemaining > 0,
-        run.pickupFeedback,
-      )),
-      spacing: 12,
-      runSpacing: 2,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (run.shieldActive)
-          const Text('سپر فعال', style: TextStyle(color: _teal, fontSize: 12)),
-        if (run.magnetRemaining > 0)
-          Text(
-            'آهنربا: ${persianDigits(run.magnetRemaining.ceil())} ثانیه',
-            style: const TextStyle(color: _pink, fontSize: 12),
-          ),
-        if (run.pickupFeedback case final feedback?)
-          Text(switch (feedback) {
-            PickupFeedback.shieldActivated => 'سپر دریافت شد',
-            PickupFeedback.shieldConsumed => 'سپر برخورد را دفع کرد',
-            PickupFeedback.magnetActivated => 'آهنربا فعال شد',
-            PickupFeedback.coins => 'سکه دریافت شد',
-          }, style: const TextStyle(color: _gold, fontSize: 12)),
-      ],
-    ),
-  );
 }

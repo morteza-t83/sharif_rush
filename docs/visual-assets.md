@@ -15,3 +15,5 @@ The scenery combines original, stylized drawings of these locations into one con
 - The Talars are represented by a low row of covered lecture-hall entrances, using the [campus map location](https://sut-map.noxt.ir/location/hal) for identification.
 
 The references informed the drawings. All scenery is rendered locally from original geometry.
+
+The mosque illustration uses the brick massing, courtyard arcade and turquoise dome documented in [Sharif University Mosque, section 4.2.3](https://mosqpedia.org/wp-content/uploads/2024/09/MehYvk5etNGaIf8ITDh0C2tRviGpOum1odQlxodG.pdf#page=166). The university’s [Sharif Plus restaurant reference](https://t.me/s/Sharif_prm?before=2973) informed the stylized storefront. The launcher icon and character portraits are original illustrations using the game palette.

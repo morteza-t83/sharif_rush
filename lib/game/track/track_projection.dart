@@ -5,6 +5,10 @@ typedef TrackPoint = ({Offset position, double scale});
 
 class TrackProjection {
   static const nearDepth = -8.0;
+  static const farDepth = 145.0;
+
+  double distantOpacity(double depth) =>
+      (1 - (depth - 78) / (farDepth - 78)).clamp(0, 1);
 
   Size viewport = Size.zero;
 

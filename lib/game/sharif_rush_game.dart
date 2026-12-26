@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math';
 import 'dart:ui';
 
@@ -73,6 +74,7 @@ class SharifRushGame extends FlameGame {
   double _feedbackUntil = 0;
   final _sections = <TrackSection>[];
   final _obstacles = <Obstacle>[];
+  final _scenerySections = Queue<(TrackSection, List<Obstacle>)>();
   final _collectibles = <Collectible>[];
   final _trackObjects = Component();
 
@@ -81,7 +83,7 @@ class SharifRushGame extends FlameGame {
   final _projection = TrackProjection();
   late final _course = CampusCourse(
     _projection,
-    _sections,
+    _visibleSections(),
     _collectibles.map((item) => item.placement),
   );
   late final Runner _runner;
@@ -112,6 +114,7 @@ class SharifRushGame extends FlameGame {
   double get elapsedTime => _run.elapsedTime;
   double get invulnerabilityRemaining => _run.invulnerabilityRemaining;
   double get forwardSpeed => _difficulty.speedAt(_run.elapsedTime);
+  int get previewObstacleRows => _scenerySections.length;
   bool get isGameOver => _run.remainingLives == 0;
   List<TrackSection> get trackSections => List.unmodifiable(_sections);
   List<CollectiblePlacement> get collectibles =>
@@ -190,6 +193,7 @@ class SharifRushGame extends FlameGame {
 
   @override
   Future<void> onLoad() async {
+    _extendObstacleView();
     await addAll([_course, _trackObjects, _runner, _chaser]);
   }
 
@@ -228,10 +232,10 @@ class SharifRushGame extends FlameGame {
     _chaser.lane = _runner.lane * .72;
     _runner.shieldActive = _run.shieldActive;
     _runner.magnetActive = _run.magnetRemaining > 0;
-    _course.distance = _run.distance;
-    for (final obstacle in _obstacles) {
-      obstacle.runnerDistance = _run.distance;
-    }
+    _course
+      ..distance = _run.distance
+      ..time = _run.elapsedTime;
+    if (isLoaded && !isGameOver) _extendObstacleView();
     for (final item in _collectibles) {
       item.runnerDistance = _run.distance;
     }
@@ -372,19 +376,45 @@ class SharifRushGame extends FlameGame {
 
   Iterable<TrackSection> _extendTrackTo(double horizon) {
     while (_sections.isEmpty || _sections.last.end < horizon) {
-      final section = _spawn.nextSection();
+      final (section, obstacles) = _scenerySections.isNotEmpty
+          ? _scenerySections.removeFirst()
+          : _makeVisibleSection();
       _sections.add(section);
-      for (final placement in section.obstacles) {
-        final obstacle = Obstacle(
-          placement,
-          _projection,
-          priority: _trackPriority(placement.hitbox.center.dy),
-        );
-        _obstacles.add(obstacle);
-        _trackObjects.add(obstacle);
-      }
+      _obstacles.addAll(obstacles);
     }
     return _sections;
+  }
+
+  // Distant rows are drawn early, then promoted at the original gameplay
+  // horizon. Pickups and collisions only consult promoted sections.
+  void _extendObstacleView() {
+    final horizon = _run.distance + TrackProjection.farDepth;
+    while ((_scenerySections.lastOrNull?.$1.end ?? _sections.last.end) <
+        horizon) {
+      _scenerySections.add(_makeVisibleSection());
+    }
+  }
+
+  Iterable<TrackSection> _visibleSections() sync* {
+    yield* _sections;
+    for (final (section, _) in _scenerySections) {
+      yield section;
+    }
+  }
+
+  (TrackSection, List<Obstacle>) _makeVisibleSection() {
+    final section = _spawn.nextSection();
+    final obstacles = [
+      for (final placement in section.obstacles)
+        Obstacle(
+          placement,
+          _projection,
+          () => _run.distance,
+          priority: _trackPriority(placement.hitbox.center.dy),
+        ),
+    ];
+    _trackObjects.addAll(obstacles);
+    return (section, obstacles);
   }
 
   void _removePassedTrack() {

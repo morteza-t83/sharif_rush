@@ -29,6 +29,8 @@ The best score is derived from the first leaderboard entry, or zero if the leade
 
 Entries are ordered by descending score, preserving recording order among equal scores.
 
+The graduating student keeps the previous campus runner ID (`runner-campus`). The professor keeps the previous campus chaser ID (`chaser-campus`). Existing unlocks and selections follow those replacements without a profile migration.
+
 ## Static game configuration
 
 Bundle editable JSON configuration with the application:

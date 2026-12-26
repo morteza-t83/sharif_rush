@@ -16,7 +16,7 @@ void main() {
 
   test('loads the approved offline configuration', () async {
     final config = await loadConfiguration(rootBundle);
-    expect(config.characters.length, 4);
+    expect(config.characters.length, 5);
     expect(config.collectibles.map((item) => item.coinValue), [
       5,
       10,

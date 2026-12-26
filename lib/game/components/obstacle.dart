@@ -6,21 +6,35 @@ import '../track/track_projection.dart';
 import '../track/track_section.dart';
 
 class Obstacle extends Component {
-  Obstacle(this.placement, this._projection, {required super.priority});
+  Obstacle(
+    this.placement,
+    this._projection,
+    this._runnerDistance, {
+    required super.priority,
+  });
 
   final ObstaclePlacement placement;
   final TrackProjection _projection;
-  double runnerDistance = 0;
+  final double Function() _runnerDistance;
   bool hasResolvedImpact = false;
 
   @override
   void render(Canvas canvas) {
     final center = placement.hitbox.center;
-    final point = _projection.project(center.dx, center.dy - runnerDistance);
+    final depth = center.dy - _runnerDistance();
+    final opacity = _projection.distantOpacity(depth);
+    if (opacity <= 0) return;
+    final point = _projection.project(center.dx, depth);
     final paint = Paint();
     canvas.save();
     canvas.translate(point.position.dx, point.position.dy);
     canvas.scale(point.scale);
+    if (opacity < 1) {
+      canvas.saveLayer(
+        const Rect.fromLTRB(-.5, -.8, .5, .15),
+        Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: opacity),
+      );
+    }
     canvas.drawOval(
       const Rect.fromLTRB(-.42, -.1, .42, .1),
       paint..color = const Color(0x550D2130),
@@ -99,6 +113,7 @@ class Obstacle extends Component {
           paint..color = const Color(0xFFE0B787),
         );
     }
+    if (opacity < 1) canvas.restore();
     canvas.restore();
   }
 }
