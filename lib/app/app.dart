@@ -126,7 +126,7 @@ class _SharifRushAppState extends State<SharifRushApp>
   Widget build(BuildContext context) {
     final appData = _appData;
     return MaterialApp(
-      title: 'دوندگی شریف',
+      title: 'فرار از شریف',
       debugShowCheckedModeBanner: false,
       locale: const Locale('fa'),
       supportedLocales: const [Locale('fa')],

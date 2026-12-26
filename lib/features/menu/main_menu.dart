@@ -32,7 +32,7 @@ class MainMenu extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('دوندگی شریف', style: theme.textTheme.headlineLarge),
+                  Text('فرار از شریف', style: theme.textTheme.headlineLarge),
                   const SizedBox(height: 12),
                   const Text('برای تغییر مسیر، به چپ یا راست بکشید.'),
                   const SizedBox(height: 32),

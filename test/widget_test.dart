@@ -449,7 +449,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final title = find.text('دوندگی شریف');
+    final title = find.text('فرار از شریف');
     expect(title, findsOneWidget);
     expect(audio.music, [true]);
     expect(Directionality.of(tester.element(title)), TextDirection.rtl);
@@ -742,7 +742,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('خروج از بازی'));
     await tester.pumpAndSettle();
-    expect(find.text('دوندگی شریف'), findsOneWidget);
+    expect(find.text('فرار از شریف'), findsOneWidget);
     expect(data.profile.profile.leaderboard.single.score, abandoned.score);
     expect(
       data.profile.profile.coinBalance,
@@ -816,7 +816,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('بازگشت به منوی اصلی'));
     await tester.pumpAndSettle();
-    expect(find.text('دوندگی شریف'), findsOneWidget);
+    expect(find.text('فرار از شریف'), findsOneWidget);
     expect(data.profile.profile.leaderboard.single.score, abandoned.score);
     expect(
       data.profile.profile.coinBalance,
